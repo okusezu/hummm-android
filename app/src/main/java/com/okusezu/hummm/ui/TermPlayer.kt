@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -85,7 +86,6 @@ import kotlin.math.sin
  */
 
 private const val WAVE = "▁▂▃▄▅▆▇█▇▆▅▄▃▂"
-private const val ART_CELLS = 16 // cover width in character cells (desktop: 18)
 
 /** Desktop app.frame: ticks 8 times a second while playing, holds when paused. */
 @Composable
@@ -132,18 +132,19 @@ fun PlayerSheet(vm: AppViewModel) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             HeaderBar(frame, live)
             HorizontalDivider()
-            if (vm.playerPage == PlayerPage.NOW_PLAYING) {
-                // Default view: the visualiser fills the top, the track and controls sit at the bottom.
-                NowVisualiser(vm, Modifier.weight(1f).fillMaxWidth())
-                HorizontalDivider()
-                NowBlock(vm, frame)
-            } else {
-                NowBlock(vm, frame)
-                HorizontalDivider()
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    if (vm.playerPage == PlayerPage.QUEUE) QueuePanel(vm) else LyricsPanel(vm)
+            // The top section is whichever view the tabs pick; the track and controls always sit underneath.
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (vm.playerPage) {
+                    PlayerPage.NOW_PLAYING -> NowVisualiser(vm, Modifier.fillMaxSize())
+                    PlayerPage.QUEUE -> QueuePanel(vm)
+                    PlayerPage.LYRICS -> LyricsPanel(vm)
+                    PlayerPage.ART -> Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                        CoverArt(vm.current?.thumbnail.orEmpty(), Modifier.fillMaxHeight())
+                    }
                 }
             }
+            HorizontalDivider()
+            PlainLayout(vm, frame)
             HorizontalDivider()
             ActionBar(vm)
         }
@@ -178,38 +179,6 @@ private fun mirrorBraille(text: String): String = text.reversed().map { ch ->
     val swapped = ((left and 0x07) shl 3) or ((left and 0x40) shl 1) or ((right and 0x38) shr 3) or ((right and 0x80) shr 1)
     (0x2800 + swapped).toChar()
 }.joinToString("")
-
-@Composable
-private fun NowBlock(vm: AppViewModel, frame: Int) {
-    val art by vm.settings.art.collectAsState()
-    val t = vm.current
-    if (art && t != null) ArtLayout(vm, t, frame) else PlainLayout(vm, frame)
-}
-
-/** Desktop _art_layout(): cover on the left, the track's lines beside it. */
-@Composable
-private fun ArtLayout(vm: AppViewModel, t: Track, frame: Int) {
-    val dim = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp)
-            .pointerInput(Unit) { detectVerticalDragGestures { _, drag -> if (drag > 40) vm.playerOpen = false } },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CoverArt(t.thumbnail, Modifier.width(cellWidth() * ART_CELLS))
-        Spacer(Modifier.width(cellWidth() * 3))
-        Column(Modifier.weight(1f)) {
-            Text(t.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(t.artist, Modifier.clickable(enabled = t.artistIds.isNotEmpty()) { vm.goToArtist(t) }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(t.album, Modifier.clickable(enabled = t.albumId.isNotEmpty()) { vm.goToAlbum(t) }, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(timeLine(vm, t), color = dim, maxLines = 1)
-            CastingLine()
-            Text("")
-            WaveBar(vm, frame)
-            Text("")
-            Controls(vm, Modifier.fillMaxWidth(), spread = true)
-        }
-    }
-}
 
 /** "casting to Living Room TV · ♪ 45%" under the time while a Chromecast plays. */
 @Composable
@@ -351,15 +320,14 @@ private fun WaveBar(vm: AppViewModel, frame: Int) {
 
 /** Desktop _controls() plus prev/next: ↺ (↺¹)  ⇄  «  ▶/‖  »  ♡/♥, each tappable (‖ for ⏸ and « » for ⏮ ⏭, which phones draw as emoji). */
 @Composable
-private fun Controls(vm: AppViewModel, modifier: Modifier = Modifier, spread: Boolean = false) {
+private fun Controls(vm: AppViewModel, modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.primary
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
     val shuffle by vm.shuffle.collectAsState()
     val t = vm.current
     val liked = t != null && t.videoId in vm.likedIds
     val gap = cellWidth() * 2
-    // spread: fill a narrow column (beside the cover) instead of fixed two-cell gaps.
-    Row(modifier, horizontalArrangement = if (spread) Arrangement.SpaceBetween else Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
         val repeatOn = vm.repeatMode != Player.REPEAT_MODE_OFF
         Glyph(if (vm.repeatMode == Player.REPEAT_MODE_ONE) "↺¹" else "↺", if (repeatOn) accent else dim, repeatOn, vm::cycleRepeat)
         Glyph("⇄", if (shuffle) accent else dim, shuffle, vm::toggleShuffle)
@@ -520,45 +488,47 @@ private fun LyricsPanel(vm: AppViewModel) {
  */
 @Composable
 private fun ActionBar(vm: AppViewModel) {
-    val art by vm.settings.art.collectAsState()
     val casting by CastStatus.device.collectAsState()
     var picking by remember { mutableStateOf(false) }
-    fun toggle(page: PlayerPage) { vm.playerPage = if (vm.playerPage == page) PlayerPage.NOW_PLAYING else page }
-    val rows = listOf(
-        listOf(
-            Triple("radio", false, { vm.radio() }),
-            Triple("queue", vm.playerPage == PlayerPage.QUEUE, { toggle(PlayerPage.QUEUE) }),
-            Triple("lyrics", vm.playerPage == PlayerPage.LYRICS, { toggle(PlayerPage.LYRICS) }),
-            Triple("visual", false, { vm.visualiser = true }),
-        ),
-        listOf(
-            Triple("art", art, { vm.settings.setArt(!art) }),
-            Triple("cast", casting != null, { picking = true }),
-            Triple("eq", false, { vm.playerOpen = false; vm.push(Route.Equalizer) }),
-        ),
-    )
-    Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        rows.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { (label, on, action) -> TermButton(label, on, action, Modifier.weight(1f)) }
+    val views = listOf("queue" to PlayerPage.QUEUE, "art" to PlayerPage.ART, "lyrics" to PlayerPage.LYRICS, "visual" to PlayerPage.NOW_PLAYING)
+    Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Tabs: one joined strip, the open view filled in.
+        Row(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.primary)) {
+            views.forEach { (label, page) ->
+                val on = vm.playerPage == page
+                Box(
+                    Modifier.weight(1f).background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
+                        .clickable { vm.playerPage = page }.padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label, maxLines = 1, fontWeight = if (on) FontWeight.Bold else null,
+                        color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
+        }
+        // Actions: separate grey buttons, so they read as "do something" rather than "show something".
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TermButton("radio", false, { vm.radio() }, Modifier.weight(1f))
+            TermButton("cast", casting != null, { picking = true }, Modifier.weight(1f))
+            TermButton("eq", false, { vm.playerOpen = false; vm.push(Route.Equalizer) }, Modifier.weight(1f))
         }
     }
     if (picking) CastPicker(onDismiss = { picking = false })
 }
 
-/** A bordered terminal button; reverse video while [on]. */
+/** An action button: a filled grey block; reverse video while [on]. */
 @Composable
 private fun TermButton(label: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val fg = MaterialTheme.colorScheme.onSurface
     Box(
         modifier
-            .border(1.dp, if (on) fg else MaterialTheme.colorScheme.outline)
-            .background(if (on) fg else Color.Transparent)
+            .background(if (on) fg else MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
+            .padding(vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = if (on) MaterialTheme.colorScheme.background else fg, maxLines = 1, fontWeight = if (on) FontWeight.Bold else null)
+        Text(label, color = if (on) MaterialTheme.colorScheme.background else fg, maxLines = 1, fontWeight = FontWeight.Bold)
     }
 }

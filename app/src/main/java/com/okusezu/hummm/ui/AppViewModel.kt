@@ -84,7 +84,8 @@ enum class Aisle(val label: String, val short: String) {
     MINE("mine", "mine"), RECOMMENDATIONS("recommendations", "recommendations"), TODAYS_VIBE("today's vibe", "vibe"),
 }
 
-enum class PlayerPage { NOW_PLAYING, QUEUE, LYRICS }
+/** What fills the player's top section; NOW_PLAYING is the visualiser. */
+enum class PlayerPage { NOW_PLAYING, QUEUE, LYRICS, ART }
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as HummmApp

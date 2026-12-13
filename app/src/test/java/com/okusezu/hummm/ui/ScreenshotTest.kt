@@ -135,10 +135,9 @@ class ScreenshotTest {
             repeat(10) { rule.mainClock.advanceTimeBy(16); shadowOf(android.os.Looper.getMainLooper()).idle() }
             rule.mainClock.autoAdvance = true
         }
-        activity.viewModels().settings.setArt(true)
-        Thread.sleep(3000) // half-block cover download
+        activity.viewModels().playerPage = PlayerPage.ART
+        Thread.sleep(3000) // cover download
         shot("05b_now_playing_art")
-        activity.viewModels().settings.setArt(false)
         activity.viewModels().playerPage = PlayerPage.QUEUE
         shot("06_queue")
         activity.viewModels().playerPage = PlayerPage.LYRICS
