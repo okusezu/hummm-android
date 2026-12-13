@@ -69,14 +69,31 @@ class RecordStackTest {
         rule.onNodeWithText("1/2").assertExists() // its own text, so the byline's ellipsis can't cut it off
     }
 
-    @Test fun hintShownOnlyWhenAsked() {
+    @Test fun flipLegendAlwaysShown() {
         show(records, 0, hint = true)
-        rule.onNodeWithText("↕ swipe").assertExists()
+        rule.onNodeWithText("↑↓ flip records   ←→ next crate").assertExists()
     }
 
-    @Test fun hintHiddenByDefault() {
-        show(records, 0)
-        rule.onAllNodesWithText("↕ swipe").assertCountEquals(0)
+    @Test fun flipLegendStaysAfterHintSeen() {
+        show(records, 0, hint = false)
+        rule.onNodeWithText("↑↓ flip records   ←→ next crate").assertExists()
+    }
+
+    @Test fun crateHeaderShowsPositionAndArrows() {
+        var moved = 0
+        rule.setContent { HummmTheme { Surface { CrateHeader("New releases", page = 1, count = 12, onMove = { moved += it }) } } }
+        rule.onNodeWithText("New releases").assertExists()
+        rule.onNodeWithText("2/12").assertExists()
+        rule.onNodeWithText("›").performClick()
+        rule.onNodeWithText("‹").performClick()
+        rule.onNodeWithText("›").performClick()
+        assertEquals(1, moved)
+    }
+
+    @Test fun crateHeaderHidesArrowsAtTheEnds() {
+        rule.setContent { HummmTheme { Surface { CrateHeader("Only one", page = 0, count = 1, onMove = {}) } } }
+        rule.onAllNodesWithText("‹").assertCountEquals(0)
+        rule.onAllNodesWithText("›").assertCountEquals(0)
     }
 
     @Test fun emptyCrateShowsNothingToFlip() {

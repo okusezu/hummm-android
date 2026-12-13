@@ -1,5 +1,7 @@
 package com.okusezu.hummm.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.delay
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
@@ -105,6 +107,14 @@ fun RecordStack(
         val coverPx = with(density) { coverW.toPx() }
         val flingPx = with(density) { 1200.dp.toPx() }
         val edge = MaterialTheme.colorScheme.outline
+        // Until the first flip, the front record bobs up a few times to show it moves.
+        if (showHint && records.size > 1) LaunchedEffect(i) {
+            repeat(3) {
+                delay(1200)
+                drag.animateTo(-coverPx * 0.08f, tween(220))
+                drag.animateTo(0f, spring())
+            }
+        }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.padding(top = 8.dp).size(coverW + stepOff * 2)) {
                 for (d in minOf(2, records.size - 1) downTo 1) {
@@ -164,10 +174,11 @@ fun RecordStack(
                 )
                 Text("${i + 1}/${records.size}", style = MaterialTheme.typography.bodySmall, color = dim, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
             }
-            if (showHint) {
-                Spacer(Modifier.height(12.dp))
-                Text("↕ swipe", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "↑↓ flip records   ←→ next crate", style = MaterialTheme.typography.labelLarge,
+                color = if (showHint) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -198,8 +209,11 @@ fun CrateScreen(vm: AppViewModel, padding: PaddingValues) {
                 )
             } else key(vm.aisle) {
                 val pager = rememberPagerState { crates.size }
+                val scope = rememberCoroutineScope()
                 HorizontalPager(pager, Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) { p ->
-                    CratePage(vm, crates[p], showHint = !hintSeen)
+                    CratePage(vm, crates[p], showHint = !hintSeen, page = p, count = crates.size) { dir ->
+                        scope.launch { pager.animateScrollToPage(p + dir) }
+                    }
                 }
             }
         }
@@ -217,15 +231,12 @@ fun CrateScreen(vm: AppViewModel, padding: PaddingValues) {
 }
 
 @Composable
-private fun CratePage(vm: AppViewModel, crate: Crate, showHint: Boolean) {
+private fun CratePage(vm: AppViewModel, crate: Crate, showHint: Boolean, page: Int, count: Int, onMove: (Int) -> Unit) {
     var index by rememberSaveable(vm.aisle, crate.title) { mutableIntStateOf(0) }
     var records by remember(crate) { mutableStateOf<Load<List<Item>>>(if (crate.moodParams == null) Load.Ok(crate.records) else Load.Loading) }
     crate.moodParams?.let { params -> LaunchedEffect(crate) { records = vm.moodRecords(params) } }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            crate.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        )
+        CrateHeader(crate.title, page, count, onMove)
         when (val r = records) {
             Load.Loading -> Text("loading…", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(48.dp))
             is Load.Err -> Text(r.message, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(48.dp))
@@ -235,5 +246,28 @@ private fun CratePage(vm: AppViewModel, crate: Crate, showHint: Boolean) {
                 onOpen = vm::open, showHint = showHint,
             )
         }
+    }
+}
+
+/** "‹  New releases  2/12  ›": which crate this is, with arrows that also step to the neighbours. */
+@Composable
+fun CrateHeader(title: String, page: Int, count: Int, onMove: (Int) -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    @Composable
+    fun Arrow(glyph: String, show: Boolean, dir: Int) = Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        if (show) Text(
+            glyph, style = MaterialTheme.typography.headlineMedium, color = accent,
+            modifier = Modifier.clickable { onMove(dir) }.padding(horizontal = 12.dp),
+        )
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Arrow("‹", page > 0, -1)
+        Text(
+            title, style = MaterialTheme.typography.titleSmall, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End, modifier = Modifier.weight(1f),
+        )
+        Text("${page + 1}/$count", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).padding(start = 10.dp))
+        Arrow("›", page < count - 1, +1)
     }
 }
