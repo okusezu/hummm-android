@@ -1,5 +1,6 @@
 package com.okusezu.hummm.ui
 
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.graphics.FilterQuality
@@ -130,7 +131,7 @@ fun EntryRow(vm: AppViewModel, e: Entry, siblings: List<Track>) {
 fun SearchScreen(vm: AppViewModel, padding: PaddingValues) {
     val focus = remember { FocusRequester() }
     val fm = LocalFocusManager.current
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         OutlinedTextField(
             value = vm.query,
             onValueChange = { vm.query = it },

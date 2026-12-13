@@ -120,7 +120,8 @@ private fun App(vm: AppViewModel) {
         ) { inner ->
             // Top bars handle the status bar themselves; only keep the bottom inset.
             val padding = PaddingValues(bottom = 8.dp)
-            Box(Modifier.padding(top = inner.calculateTopPadding(), bottom = inner.calculateBottomPadding())) {
+            // No top padding here: the top bars (and Search's statusBarsPadding) already clear the status bar.
+            Box(Modifier.padding(bottom = inner.calculateBottomPadding())) {
                 when (val r = vm.stack.lastOrNull()) {
                     is Route.Detail -> DetailScreen(vm, r.item, padding)
                     is Route.LibraryList -> LibraryListScreen(vm, r.kind, padding)
