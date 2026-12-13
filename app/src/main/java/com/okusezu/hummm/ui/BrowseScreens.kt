@@ -1,5 +1,10 @@
 package com.okusezu.hummm.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -176,9 +181,14 @@ fun DetailScreen(vm: AppViewModel, item: Item, padding: PaddingValues) {
         LoadView(tracks, onRetry = { vm.invalidate("tracks:${item.id}"); tracks = Load.Loading; attempt++ }) { list ->
             LazyColumn(contentPadding = padding) {
                 item {
+                    val thumb = item.thumbnail.ifEmpty { list.firstOrNull()?.thumbnail.orEmpty() }
+                    // Records get the sleeve edge to edge; artists keep the small portrait.
+                    if (item.kind != Item.Kind.ARTIST) AsyncImage(
+                        model = thumb, contentDescription = null, contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceVariant),
+                    )
                     Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        val thumb = item.thumbnail.ifEmpty { list.firstOrNull()?.thumbnail.orEmpty() }
-                        Artwork(thumb, 200.dp, icon = item.kind.icon)
+                        if (item.kind == Item.Kind.ARTIST) Artwork(thumb, 200.dp, icon = item.kind.icon)
                         Spacer(Modifier.height(12.dp))
                         Text(item.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         val sub = item.subtitle.ifEmpty { item.kind.label }

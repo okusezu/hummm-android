@@ -86,8 +86,16 @@ class ScreenshotTest {
         rule.waitUntilAtLeastOneExists(hasText(text, substring = true), timeout)
 
     @Test fun tour() {
-        waitText("Quick picks")
+        waitText("1/")
         shot("01_home")
+        rule.onAllNodesWithText("today's vibe").onFirst().performClick()
+        // The hummm vibe crate is the last page; check it loaded rather than looking for it on screen.
+        await(90_000) { (activity.viewModels().crates[Aisle.TODAYS_VIBE] as? Load.Ok)?.value?.any { it.title.startsWith("hummm vibe") } == true }
+        shot("01b_todays_vibe")
+        rule.onAllNodesWithText("mine").onFirst().performClick()
+        await { activity.viewModels().crates[Aisle.MINE] is Load.Err }
+        shot("01c_mine_signed_out")
+        rule.onAllNodesWithText("recommendations").onFirst().performClick()
 
         rule.onAllNodesWithText("search").onFirst().performClick()
         rule.onNode(hasSetTextAction()).performTextInput("radiohead")

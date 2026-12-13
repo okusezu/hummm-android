@@ -36,7 +36,8 @@ class RecordStackTest {
     @Test fun tapOpensFrontRecord() {
         show(records, 1)
         rule.onNodeWithText("Album 1").assertExists()
-        rule.onNodeWithText("Artist 1 · 2/3").assertExists()
+        rule.onNodeWithText("Artist 1 ·").assertExists()
+        rule.onNodeWithText("2/3").assertExists()
         rule.onNodeWithTag("front-record").performClick()
         assertEquals(listOf(records[1]), opened)
     }
@@ -60,6 +61,12 @@ class RecordStackTest {
         rule.onNodeWithTag("front-record").performTouchInput { swipeUp() }
         rule.waitForIdle()
         assertEquals(emptyList<Int>(), indices)
+    }
+
+    @Test fun positionSurvivesLongByline() {
+        val long = Item(Item.Kind.PLAYLIST, "pl", "Mix", List(12) { "Artist number $it" }.joinToString(", "))
+        show(listOf(long, records[0]), 0)
+        rule.onNodeWithText("1/2").assertExists() // its own text, so the byline's ellipsis can't cut it off
     }
 
     @Test fun hintShownOnlyWhenAsked() {

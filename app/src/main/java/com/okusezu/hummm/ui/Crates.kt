@@ -153,11 +153,16 @@ fun RecordStack(
                 records[i].title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp),
             )
-            Text(
-                listOf(byline(records[i]), "${i + 1}/${records.size}").filter { it.isNotEmpty() }.joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp),
-            )
+            // The position is its own Text so a long byline's ellipsis never swallows it.
+            Row(Modifier.padding(horizontal = 24.dp)) {
+                val dim = MaterialTheme.colorScheme.onSurfaceVariant
+                val by = byline(records[i])
+                if (by.isNotEmpty()) Text(
+                    "$by ·", style = MaterialTheme.typography.bodySmall, color = dim, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                )
+                Text("${i + 1}/${records.size}", style = MaterialTheme.typography.bodySmall, color = dim, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+            }
             if (showHint) {
                 Spacer(Modifier.height(12.dp))
                 Text("↕ swipe", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
