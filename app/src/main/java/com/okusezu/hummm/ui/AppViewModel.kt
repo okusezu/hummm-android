@@ -109,6 +109,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun push(r: Route) { stack.add(r) }
 
+    /** Set by the home search box so the search field grabs the keyboard even with old results showing. */
+    var focusSearch by mutableStateOf(false)
+    fun openSearch() { focusSearch = true; selectTab(Tab.SEARCH) }
+
     /** Returns false when there was nothing to go back from. */
     fun back(): Boolean = when {
         playerOpen && visualiser -> { visualiser = false; true }

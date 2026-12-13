@@ -143,7 +143,10 @@ fun SearchScreen(vm: AppViewModel, padding: PaddingValues) {
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { vm.search(); fm.clearFocus() }),
         )
-        LaunchedEffect(Unit) { if (vm.results == null) focus.requestFocus() }
+        LaunchedEffect(Unit) {
+            if (vm.results == null || vm.focusSearch) focus.requestFocus()
+            vm.focusSearch = false
+        }
         LoadView(vm.results, onRetry = { vm.search() }) { sections ->
             if (sections.isEmpty()) Text("No results", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyColumn(contentPadding = padding) {

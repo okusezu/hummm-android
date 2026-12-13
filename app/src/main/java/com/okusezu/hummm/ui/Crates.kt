@@ -1,5 +1,9 @@
 package com.okusezu.hummm.ui
 
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.border
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -42,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -95,25 +98,23 @@ fun RecordStack(
     val scope = rememberCoroutineScope()
     val drag = remember(records, i) { Animatable(0f) }
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        val coverW = maxWidth - 48.dp
+        // The records behind step up and to the right, so a corner of each next sleeve shows.
+        val stepOff = 36.dp
+        val coverW = maxWidth - 48.dp - stepOff * 2
         val density = LocalDensity.current
         val coverPx = with(density) { coverW.toPx() }
         val flingPx = with(density) { 1200.dp.toPx() }
-        val peekPx = with(density) { 10.dp.toPx() }
+        val edge = MaterialTheme.colorScheme.outline
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.padding(top = 24.dp).size(coverW)) {
+            Box(Modifier.padding(top = 8.dp).size(coverW + stepOff * 2)) {
                 for (d in minOf(2, records.size - 1) downTo 1) {
                     Cover(
                         records[(i + d) % records.size].thumbnail,
-                        Modifier.fillMaxSize().graphicsLayer {
-                            transformOrigin = TransformOrigin(0.5f, 0f)
-                            scaleX = 1f - 0.04f * d
-                            scaleY = 1f - 0.04f * d
-                            translationY = -peekPx * d
-                        }.alpha(if (d == 1) 0.6f else 0.35f),
+                        Modifier.offset(x = stepOff * d, y = stepOff * (2 - d)).size(coverW)
+                            .border(1.dp, edge).alpha(if (d == 1) 0.75f else 0.5f),
                     )
                 }
-                val front = Modifier.fillMaxSize().testTag("front-record")
+                val front = Modifier.offset(y = stepOff * 2).size(coverW).testTag("front-record")
                     .graphicsLayer { translationY = drag.value }
                     .let { m ->
                         if (records.size <= 1) m else m.pointerInput(records, i) {
@@ -146,7 +147,7 @@ fun RecordStack(
                         }
                     }
                     .clickable { onOpen(records[i]) }
-                Cover(records[i].thumbnail, front)
+                Cover(records[i].thumbnail, front.border(1.dp, edge))
             }
             Spacer(Modifier.height(16.dp))
             Text(
@@ -181,7 +182,12 @@ fun CrateScreen(vm: AppViewModel, padding: PaddingValues) {
             IconButton(onClick = { vm.loadFeed() }) { Icon(Icons.Default.Refresh, "Refresh") }
             IconButton(onClick = { vm.push(Route.Settings) }) { Icon(Icons.Default.Settings, "Settings") }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                .background(MaterialTheme.colorScheme.surfaceVariant).padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        ) {
             Aisle.entries.forEach { a -> TermTab(a.label, selected = vm.aisle == a, onClick = { vm.aisle = a }) }
         }
         LoadView(vm.crates[vm.aisle], onRetry = { vm.loadAisle(vm.aisle, force = true) }, onSignIn = { vm.push(Route.Login) }) { crates ->
@@ -192,10 +198,20 @@ fun CrateScreen(vm: AppViewModel, padding: PaddingValues) {
                 )
             } else key(vm.aisle) {
                 val pager = rememberPagerState { crates.size }
-                HorizontalPager(pager, Modifier.fillMaxSize()) { p ->
+                HorizontalPager(pager, Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) { p ->
                     CratePage(vm, crates[p], showHint = !hintSeen)
                 }
             }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp).height(56.dp)
+                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+                .clickable { vm.openSearch() }.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Text("search songs, albums, artists", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -205,7 +221,7 @@ private fun CratePage(vm: AppViewModel, crate: Crate, showHint: Boolean) {
     var index by rememberSaveable(vm.aisle, crate.title) { mutableIntStateOf(0) }
     var records by remember(crate) { mutableStateOf<Load<List<Item>>>(if (crate.moodParams == null) Load.Ok(crate.records) else Load.Loading) }
     crate.moodParams?.let { params -> LaunchedEffect(crate) { records = vm.moodRecords(params) } }
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             crate.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),

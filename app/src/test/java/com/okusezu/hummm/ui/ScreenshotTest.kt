@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -96,6 +97,9 @@ class ScreenshotTest {
         await { activity.viewModels().crates[Aisle.MINE] is Load.Err }
         shot("01c_mine_signed_out")
         rule.onAllNodesWithText("recommendations").onFirst().performClick()
+        rule.onNodeWithText("search songs, albums, artists").performClick()
+        await { activity.viewModels().tab == Tab.SEARCH }
+        rule.onAllNodesWithText("home").onFirst().performClick()
 
         rule.onAllNodesWithText("search").onFirst().performClick()
         rule.onNode(hasSetTextAction()).performTextInput("radiohead")
