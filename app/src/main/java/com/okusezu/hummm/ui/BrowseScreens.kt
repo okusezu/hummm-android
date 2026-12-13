@@ -2,6 +2,9 @@ package com.okusezu.hummm.ui
 
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
@@ -80,19 +83,47 @@ fun HummmTopBar(vm: AppViewModel, title: String? = null, actions: @Composable ()
         )
         HorizontalDivider()
         MainTabs(vm)
-        HorizontalDivider()
     }
 }
 
-/** home · search · vibe · library, across the top under the header. */
+/**
+ * home · search · vibe · library as folder tabs: a rule runs along the bottom, the open
+ * tab is outlined in the accent and breaks through it into the page, the rest sit behind.
+ */
 @Composable
 fun MainTabs(vm: AppViewModel) {
+    val accent = MaterialTheme.colorScheme.primary
+    val rule = MaterialTheme.colorScheme.outline
+    val page = MaterialTheme.colorScheme.background
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        Modifier.fillMaxWidth().padding(top = 10.dp)
+            .drawBehind { drawLine(accent, Offset(0f, size.height - 0.5.dp.toPx()), Offset(size.width, size.height - 0.5.dp.toPx()), 1.dp.toPx()) }
+            .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         listOf(Tab.HOME to "home", Tab.SEARCH to "search", Tab.VIBE to "vibe", Tab.LIBRARY to "library").forEach { (tab, label) ->
-            TermTab(label, selected = vm.tab == tab && vm.stack.isEmpty(), onClick = { vm.selectTab(tab) })
+            val on = vm.tab == tab && vm.stack.isEmpty()
+            Box(
+                Modifier.weight(1f)
+                    // The open tab stands taller and covers the rule beneath it.
+                    .padding(top = if (on) 0.dp else 4.dp)
+                    .background(if (on) page else MaterialTheme.colorScheme.surfaceVariant)
+                    .drawBehind {
+                        val w = 1.dp.toPx(); val c = if (on) accent else rule
+                        drawLine(c, Offset(w / 2, size.height), Offset(w / 2, w / 2), w)
+                        drawLine(c, Offset(0f, w / 2), Offset(size.width, w / 2), w)
+                        drawLine(c, Offset(size.width - w / 2, w / 2), Offset(size.width - w / 2, size.height), w)
+                    }
+                    .clickable { vm.selectTab(tab) }
+                    .padding(vertical = if (on) 12.dp else 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label, maxLines = 1, style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (on) FontWeight.Bold else null,
+                    color = if (on) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -108,7 +139,6 @@ fun BackTopBar(vm: AppViewModel, title: String, onBack: () -> Unit, actions: @Co
         )
         HorizontalDivider()
         MainTabs(vm)
-        HorizontalDivider()
     }
 }
 
