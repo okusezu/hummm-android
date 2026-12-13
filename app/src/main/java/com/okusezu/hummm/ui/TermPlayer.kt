@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -71,10 +72,6 @@ import androidx.media3.common.Player
 import coil.compose.AsyncImage
 import com.okusezu.hummm.data.Track
 import com.okusezu.hummm.playback.CastStatus
-import kotlin.math.PI
-import kotlin.math.ceil
-import kotlin.math.pow
-import kotlin.math.sin
 
 /*
  * The full-screen player, drawn the way the desktop app draws its main
@@ -99,30 +96,6 @@ private fun rememberFrame(live: Boolean): Int {
     return frame
 }
 
-/** Port of desktop am_wave(): the logo as 16 braille cells. */
-private fun amWave(frame: Int, live: Boolean): String {
-    val dots = arrayOf(intArrayOf(0x01, 0x08), intArrayOf(0x02, 0x10), intArrayOf(0x04, 0x20), intArrayOf(0x40, 0x80))
-    fun envelope(x: Int): Double {
-        val lo = 4; val mid = 16; val hi = 28
-        if (x < lo || x > hi) return 0.0
-        val t = if (x < mid) (x - lo).toDouble() / (mid - lo) else (x - mid).toDouble() / (hi - mid)
-        return sin(PI * t).coerceAtLeast(0.0).pow(0.7)
-    }
-    val cols = (0 until 32).map { x ->
-        var e = envelope(x)
-        if (live && e > 0) e *= 0.78 + 0.22 * sin(x * 1.7 - frame * 0.8) * sin(x * 0.45 + frame * 0.3)
-        val half = if (e > 0) minOf(2, ceil(e * 2 - 0.35).toInt()) else 0
-        if (half <= 0) setOf(1) else (2 - half until 2 + half).toSet()
-    }
-    return buildString {
-        for (c in 0 until 32 step 2) {
-            var bits = 0
-            for (side in 0..1) for (row in cols[c + side]) bits = bits or dots[row][side]
-            append((0x2800 + bits).toChar())
-        }
-    }
-}
-
 @Composable
 fun PlayerSheet(vm: AppViewModel) {
     val live = vm.current != null && vm.isPlaying
@@ -130,7 +103,7 @@ fun PlayerSheet(vm: AppViewModel) {
     if (vm.visualiser) return Visualiser(artUrl = vm.current?.thumbnail.orEmpty(), onClose = { vm.visualiser = false })
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            HeaderBar(frame, live)
+            HeaderBar()
             HorizontalDivider()
             // The top section is whichever view the tabs pick; the track and controls always sit underneath.
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -160,25 +133,14 @@ private fun NowVisualiser(vm: AppViewModel, modifier: Modifier) {
     } else VisPanel(vm.isPlaying, modifier.clickable { vm.visualiser = true })
 }
 
-/** The desktop header's wave, mirrored on the right so "hummm ♪" sits between two of them. */
+/** A plain, still header: just "hummm ♪", centred. */
 @Composable
-private fun HeaderBar(frame: Int, live: Boolean) {
-    val wave = amWave(frame / 2, live)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(wave, Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1)
-        Text("hummm ♪", fontWeight = FontWeight.Bold)
-        Text(mirrorBraille(wave), Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.End)
-    }
+private fun HeaderBar() {
+    Text(
+        "hummm ♪", Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1,
+    )
 }
-
-/** Reverses a braille string left to right, swapping each cell's two dot columns. */
-private fun mirrorBraille(text: String): String = text.reversed().map { ch ->
-    val bits = ch.code - 0x2800
-    val left = bits and 0x47 // dots 1, 2, 3, 7
-    val right = bits and 0xB8 // dots 4, 5, 6, 8
-    val swapped = ((left and 0x07) shl 3) or ((left and 0x40) shl 1) or ((right and 0x38) shr 3) or ((right and 0x80) shr 1)
-    (0x2800 + swapped).toChar()
-}.joinToString("")
 
 /** "casting to Living Room TV · ♪ 45%" under the time while a Chromecast plays. */
 @Composable
@@ -361,11 +323,16 @@ private fun QueuePanel(vm: AppViewModel) {
     var saving by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf<List<Track>?>(null) }
     fun needsAccount(block: () -> Unit) = { if (vm.music.authed) block() else vm.say("That needs sign-in. Open Library → Settings") }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        PanelTitle(
-            "Queue", if (vm.queue.isEmpty()) "" else "${vm.queue.size} songs",
-            actions = listOf("clear" to vm::clearUpcoming, "save" to needsAccount { saving = true }, "close" to { vm.playerPage = PlayerPage.NOW_PLAYING }),
-        )
+    // Inset from the edges so the queue sits inside the top section rather than filling it.
+    Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 16.dp)) {
+        // "Queue" centred, the count underneath in brackets like the crates' "1/37", actions below that.
+        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Queue", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (vm.queue.isNotEmpty()) Text("(${vm.queue.size} songs)", style = MaterialTheme.typography.labelMedium, color = dim)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TermActions(listOf("clear" to vm::clearUpcoming, "save" to needsAccount { saving = true }, "close" to { vm.playerPage = PlayerPage.NOW_PLAYING }))
+            }
+        }
         if (vm.queue.isEmpty()) {
             Text("Queue is empty. Search, browse the library or set a vibe.", color = dim)
             return@Column
@@ -394,7 +361,8 @@ private fun QueuePanel(vm: AppViewModel) {
                             onLongClick = { vm.queueCursor = if (vm.queueCursor == i) null else i },
                         )
                         .padding(horizontal = 6.dp, vertical = 7.dp),
-                    style = MaterialTheme.typography.bodyMedium,
+                    // Song rows in plain sans-serif: easier to scan than the terminal mono.
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.SansSerif),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
