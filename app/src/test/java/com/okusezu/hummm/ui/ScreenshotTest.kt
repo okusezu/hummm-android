@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -89,7 +90,7 @@ class ScreenshotTest {
     @Test fun tour() {
         waitText("1/")
         shot("01_home")
-        rule.onAllNodesWithText("vibe").onFirst().performClick()
+        rule.onAllNodesWithText("vibe").onLast().performClick() // the aisle button; the top tab comes first
         // The hummm vibe crate is the last page; check it loaded rather than looking for it on screen.
         await(90_000) { (activity.viewModels().crates[Aisle.TODAYS_VIBE] as? Load.Ok)?.value?.any { it.title.startsWith("hummm vibe") } == true }
         shot("01b_todays_vibe")

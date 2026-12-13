@@ -79,18 +79,35 @@ fun HummmTopBar(vm: AppViewModel, title: String? = null, actions: @Composable ()
             actions = { actions() },
         )
         HorizontalDivider()
+        MainTabs(vm)
+        HorizontalDivider()
+    }
+}
+
+/** home · search · vibe · library, across the top under the header. */
+@Composable
+fun MainTabs(vm: AppViewModel) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        listOf(Tab.HOME to "home", Tab.SEARCH to "search", Tab.VIBE to "vibe", Tab.LIBRARY to "library").forEach { (tab, label) ->
+            TermTab(label, selected = vm.tab == tab && vm.stack.isEmpty(), onClick = { vm.selectTab(tab) })
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BackTopBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
+fun BackTopBar(vm: AppViewModel, title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
     Column {
         TopAppBar(
             title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             actions = { actions() },
         )
+        HorizontalDivider()
+        MainTabs(vm)
         HorizontalDivider()
     }
 }
@@ -131,7 +148,8 @@ fun EntryRow(vm: AppViewModel, e: Entry, siblings: List<Track>) {
 fun SearchScreen(vm: AppViewModel, padding: PaddingValues) {
     val focus = remember { FocusRequester() }
     val fm = LocalFocusManager.current
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(Modifier.fillMaxSize()) {
+        HummmTopBar(vm, "Search")
         OutlinedTextField(
             value = vm.query,
             onValueChange = { vm.query = it },
@@ -178,7 +196,7 @@ fun DetailScreen(vm: AppViewModel, item: Item, padding: PaddingValues) {
         }
     }
     Column(Modifier.fillMaxSize()) {
-        BackTopBar(item.title, onBack = { vm.back() }) {
+        BackTopBar(vm, item.title, onBack = { vm.back() }) {
             val list = (tracks as? Load.Ok)?.value
             if (!list.isNullOrEmpty()) IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "More") }
         }

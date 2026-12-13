@@ -229,7 +229,7 @@ fun LibraryListScreen(vm: AppViewModel, kind: String, padding: PaddingValues) {
         }
     }
     Column(Modifier.fillMaxSize()) {
-        BackTopBar(title, onBack = { vm.back() })
+        BackTopBar(vm, title, onBack = { vm.back() })
         LoadView(state, onRetry = { vm.invalidate("lib:$kind"); state = Load.Loading; attempt++ }, onSignIn = { vm.push(Route.Login) }) { list ->
             val tracks = list.filterIsInstance<Track>()
             if (list.isEmpty()) Text("Nothing here yet.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -255,7 +255,7 @@ fun LibraryListScreen(vm: AppViewModel, kind: String, padding: PaddingValues) {
 fun SettingsScreen(vm: AppViewModel, padding: PaddingValues) {
     val quality by vm.settings.quality.collectAsState()
     Column(Modifier.fillMaxSize()) {
-        BackTopBar("Settings", onBack = { vm.back() })
+        BackTopBar(vm, "Settings", onBack = { vm.back() })
         Column(Modifier.verticalScroll(rememberScrollState()).padding(padding)) {
             SectionHeader("Account")
             if (vm.account != null) {
@@ -309,7 +309,7 @@ fun LoginScreen(vm: AppViewModel) {
         vm.signIn(cookie) { ok -> verifying = false; if (ok) vm.back() }
     }
     Column(Modifier.fillMaxSize()) {
-        BackTopBar("Sign in", onBack = { vm.back() }) {
+        BackTopBar(vm, "Sign in", onBack = { vm.back() }) {
             TextButton(shape = RectangleShape, onClick = { paste = !paste }) { Text(if (paste) "Use browser" else "Paste cookie") }
         }
         if (verifying) {
@@ -373,7 +373,7 @@ fun EqualizerScreen(vm: AppViewModel, padding: PaddingValues) {
     val bands by EqualizerInfo.bands.collectAsState()
     val levels by vm.settings.eq.collectAsState()
     Column(Modifier.fillMaxSize()) {
-        BackTopBar("Equalizer", onBack = { vm.back() }) {
+        BackTopBar(vm, "Equalizer", onBack = { vm.back() }) {
             TextButton(shape = RectangleShape, onClick = { vm.settings.setEq(emptyList()) }) { Text("Reset") }
         }
         val b = bands

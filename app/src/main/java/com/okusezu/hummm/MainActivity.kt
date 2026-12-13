@@ -105,16 +105,8 @@ private fun App(vm: AppViewModel) {
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 Column(Modifier.navigationBarsPadding()) {
-                    // The desktop app's mode bar: a rule, then the tabs as text.
-                    HorizontalDivider()
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        listOf(Tab.HOME to "home", Tab.SEARCH to "search", Tab.VIBE to "vibe", Tab.LIBRARY to "library").forEach { (tab, label) ->
-                            TermTab(label, selected = vm.tab == tab && vm.stack.isEmpty(), onClick = { vm.selectTab(tab) })
-                        }
-                    }
+                    // The tabs live at the top now; the bottom is just what's playing.
+                    if (vm.current != null) HorizontalDivider()
                     // Now playing sits at the very bottom, the visualiser just above it.
                     MiniVisualiser(vm)
                     MiniPlayer(vm)

@@ -21,8 +21,8 @@ android {
         applicationId = "com.okusezu.hummm"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "0.5.6"
+        versionCode = 21
+        versionName = "0.5.7"
     }
 
     signingConfigs {
