@@ -134,6 +134,34 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val messages: SharedFlow<String> = _messages
     fun say(msg: String) { _messages.tryEmit(msg) }
 
+    // ---- updates ---------------------------------------------------------------
+    /** A newer GitHub release than this build, once the launch check finds one. */
+    var update by mutableStateOf<com.okusezu.hummm.data.Updates.Release?>(null)
+    var updating by mutableStateOf(false)
+
+    fun checkForUpdate() = viewModelScope.launch {
+        update = com.okusezu.hummm.data.Updates.check(app.http, com.okusezu.hummm.BuildConfig.VERSION_NAME)
+    }
+
+    /** Downloads the update and hands it to Android's installer (which asks to allow hummm the first time). */
+    fun installUpdate() {
+        val rel = update ?: return
+        if (updating) return
+        updating = true
+        viewModelScope.launch {
+            runCatching {
+                val apk = com.okusezu.hummm.data.Updates.download(app.http, rel, java.io.File(app.cacheDir, "updates"))
+                val uri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.updates", apk)
+                app.startActivity(
+                    android.content.Intent(android.content.Intent.ACTION_VIEW)
+                        .setDataAndType(uri, "application/vnd.android.package-archive")
+                        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }.onFailure { say("Couldn't download the update: ${it.message}") }
+            updating = false
+        }
+    }
+
     // ---- player state ------------------------------------------------------------
     var controller by mutableStateOf<MediaController?>(null)
         private set
@@ -168,6 +196,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        checkForUpdate()
         val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
         viewModelScope.launch {
             val c = runCatching { MediaController.Builder(app, token).buildAsync().await() }.getOrElse {

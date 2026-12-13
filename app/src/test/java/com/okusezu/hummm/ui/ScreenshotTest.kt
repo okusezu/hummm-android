@@ -90,6 +90,9 @@ class ScreenshotTest {
     @Test fun tour() {
         waitText("1/")
         shot("01_home")
+        activity.viewModels().update = com.okusezu.hummm.data.Updates.Release("0.6.1", "https://example.invalid/hummm.apk")
+        shot("01d_update_bar")
+        activity.viewModels().update = null
         rule.onAllNodesWithText("vibe").onLast().performClick() // the aisle button; the top tab comes first
         // The hummm vibe crate is the last page; check it loaded rather than looking for it on screen.
         await(90_000) { (activity.viewModels().crates[Aisle.TODAYS_VIBE] as? Load.Ok)?.value?.any { it.title.startsWith("hummm vibe") } == true }

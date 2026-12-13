@@ -1,5 +1,6 @@
 package com.okusezu.hummm.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,4 +53,17 @@ fun MiniPlayer(vm: AppViewModel) {
             }
         }
     }
+}
+
+/** "hummm 0.6.1 is available · update": tap to download and install. */
+@Composable
+fun UpdateBar(vm: AppViewModel) {
+    val rel = vm.update ?: return
+    Text(
+        if (vm.updating) "downloading hummm ${rel.version}…" else "hummm ${rel.version} is available · update",
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary)
+            .clickable(enabled = !vm.updating) { vm.installUpdate() }.padding(horizontal = 16.dp, vertical = 10.dp),
+        color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+    )
 }

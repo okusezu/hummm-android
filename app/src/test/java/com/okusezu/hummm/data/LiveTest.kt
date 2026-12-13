@@ -56,4 +56,11 @@ class LiveTest {
         assertTrue(music.artistAlbums(radiohead.id).any { it.title == "OK Computer" })
         assertTrue(music.vibeCrate(java.time.LocalDate.of(2026, 12, 13)).records.isNotEmpty())
     }
+
+    @Test fun updateCheckReadsGitHubReleases() {
+        live()
+        val r = kotlinx.coroutines.runBlocking { Updates.check(http, "0.0.1") }
+        assertTrue("found $r", r != null && r.apkUrl.endsWith(".apk") && Updates.newer(r.version, "0.0.1"))
+        assertEquals(null, kotlinx.coroutines.runBlocking { Updates.check(http, "999.0.0") })
+    }
 }
