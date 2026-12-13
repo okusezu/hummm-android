@@ -132,19 +132,31 @@ fun PlayerSheet(vm: AppViewModel) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             HeaderBar(frame, live)
             HorizontalDivider()
-            NowBlock(vm, frame)
-            HorizontalDivider()
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                when (vm.playerPage) {
-                    PlayerPage.NOW_PLAYING -> QueuePreview(vm)
-                    PlayerPage.QUEUE -> QueuePanel(vm)
-                    PlayerPage.LYRICS -> LyricsPanel(vm)
+            if (vm.playerPage == PlayerPage.NOW_PLAYING) {
+                // Default view: the visualiser fills the top, the track and controls sit at the bottom.
+                NowVisualiser(vm, Modifier.weight(1f).fillMaxWidth())
+                HorizontalDivider()
+                NowBlock(vm, frame)
+            } else {
+                NowBlock(vm, frame)
+                HorizontalDivider()
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (vm.playerPage == PlayerPage.QUEUE) QueuePanel(vm) else LyricsPanel(vm)
                 }
             }
             HorizontalDivider()
             ActionBar(vm)
         }
     }
+}
+
+/** The visualiser in the player's top half; tap for full screen. Casting has no local audio to show. */
+@Composable
+private fun NowVisualiser(vm: AppViewModel, modifier: Modifier) {
+    val casting by CastStatus.device.collectAsState()
+    if (casting != null) Box(modifier.padding(24.dp), contentAlignment = Alignment.Center) {
+        Text("casting — the visualiser needs audio playing on this phone", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    } else VisPanel(vm.isPlaying, modifier.clickable { vm.visualiser = true })
 }
 
 /** The desktop header's wave, mirrored on the right so "hummm ♪" sits between two of them. */
@@ -363,43 +375,6 @@ private fun Glyph(text: String, color: Color, bold: Boolean, onClick: () -> Unit
     // Phone-sized hit area around a glyph drawn a little larger than body text.
     Box(Modifier.clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
         Text(text, color = color, fontSize = 22.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
-    }
-}
-
-/** Desktop QueuePreview: "Queue", a rule, then "  1. title  artist" lines. */
-@Composable
-private fun QueuePreview(vm: AppViewModel) {
-    val dim = MaterialTheme.colorScheme.onSurfaceVariant
-    val auto by vm.settings.autoDiscover.collectAsState()
-    val metric by vm.settings.metric.collectAsState()
-    val start = vm.queueIndex + 1
-    val upcoming = if (start < vm.queue.size) vm.queue.subList(start, vm.queue.size) else emptyList()
-    Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
-        PanelTitle("Queue", onTitle = { vm.playerPage = PlayerPage.QUEUE })
-        if (upcoming.isEmpty()) {
-            Text("  Queue is empty", color = dim)
-            if (auto) Text("  auto-discover on ($metric)", color = dim)
-            return@Column
-        }
-        BoxWithConstraints(Modifier.weight(1f)) {
-            val rowHeight = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() } + 6.dp
-            val room = (maxHeight / rowHeight).toInt().coerceAtLeast(1)
-            val shown = if (upcoming.size > room) room - 1 else room
-            Column {
-                upcoming.take(shown).forEachIndexed { i, t ->
-                    Text(
-                        buildAnnotatedString {
-                            withStyle(dimStyle) { append("  %2d. ".format(i + 1)) }
-                            append(t.title)
-                            withStyle(dimStyle) { append("  ${t.artist}") }
-                        },
-                        Modifier.fillMaxWidth().height(rowHeight).clickable { vm.jumpTo(start + i) }.padding(vertical = 3.dp),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (upcoming.size > shown) Text("  … ${upcoming.size - shown} more", color = dim)
-            }
-        }
     }
 }
 

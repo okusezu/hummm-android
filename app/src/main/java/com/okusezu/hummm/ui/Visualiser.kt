@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -148,28 +149,35 @@ private fun SceneCanvas(scene: Scene, colors: VisColors, running: Boolean = true
 fun MiniVisualiser(vm: AppViewModel) {
     val casting by CastStatus.device.collectAsState()
     if (vm.current == null || vm.playerOpen || casting != null) return
+    VisPanel(
+        running = vm.isPlaying, fontSize = 8.sp,
+        modifier = Modifier.fillMaxWidth().height(56.dp).clickable {
+            vm.playerPage = PlayerPage.NOW_PLAYING; vm.visualiser = true; vm.playerOpen = true
+        },
+    )
+}
+
+/** The chosen visualiser style drawn into [modifier]'s box, with cells of [fontSize] text. */
+@Composable
+fun VisPanel(running: Boolean, modifier: Modifier, fontSize: TextUnit = 11.sp) {
     val style = VisStyle.named(HummmApp.instance.settings.visualStyle.collectAsState().value)
     val colors = VisColors(
         MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.onSurface,
     )
-    val text = MaterialTheme.typography.bodySmall.copy(fontSize = 8.sp)
+    val text = MaterialTheme.typography.bodySmall.copy(fontSize = fontSize)
     val measurer = rememberTextMeasurer()
-    val cell = remember(measurer) { measurer.measure("█", text).size }
-    val glyphs = remember(measurer) { Glyphs(measurer, text) }
+    val cell = remember(measurer, fontSize) { measurer.measure("█", text).size }
+    val glyphs = remember(measurer, fontSize) { Glyphs(measurer, text) }
     DisposableEffect(Unit) {
         Spectrum.listen()
         onDispose { Spectrum.unlisten() }
     }
-    BoxWithConstraints(
-        Modifier.fillMaxWidth().height(56.dp).clickable {
-            vm.playerPage = PlayerPage.NOW_PLAYING; vm.visualiser = true; vm.playerOpen = true
-        },
-    ) {
+    BoxWithConstraints(modifier) {
         val grid = remember(constraints.maxWidth, constraints.maxHeight, cell) {
             Grid(cell.width.toFloat(), cell.height.toFloat(), constraints.maxWidth, constraints.maxHeight)
         }
         val scene = remember(style, grid) { scene(style, grid, glyphs) }
-        SceneCanvas(scene, colors, running = vm.isPlaying)
+        SceneCanvas(scene, colors, running)
     }
 }
 

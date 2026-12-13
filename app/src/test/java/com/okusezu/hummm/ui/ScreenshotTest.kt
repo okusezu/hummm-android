@@ -125,7 +125,16 @@ class ScreenshotTest {
             rule.mainClock.autoAdvance = true
         }
         activity.viewModels().playerOpen = true
-        shot("05_now_playing")
+        withFakeAudio {
+            // Now playing's top half is a live visualiser: play, step the clock by hand, then pause again.
+            rule.mainClock.autoAdvance = false
+            activity.viewModels().togglePlay()
+            repeat(90) { rule.mainClock.advanceTimeBy(16); shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(16) }
+            capture("05_now_playing")
+            if (activity.viewModels().isPlaying) activity.viewModels().togglePlay()
+            repeat(10) { rule.mainClock.advanceTimeBy(16); shadowOf(android.os.Looper.getMainLooper()).idle() }
+            rule.mainClock.autoAdvance = true
+        }
         activity.viewModels().settings.setArt(true)
         Thread.sleep(3000) // half-block cover download
         shot("05b_now_playing_art")
@@ -158,7 +167,9 @@ class ScreenshotTest {
         rule.onAllNodesWithText("late night drive").onFirst().performClick()
         await(60_000) { !activity.viewModels().vibeBusy }
         shot("08_vibe")
-        if (activity.viewModels().isPlaying) activity.viewModels().togglePlay() // the vibe started a song: freeze the bottom strip
+        // The vibe starts a song (sometimes a moment later): pause it so the bottom strip freezes and Compose can idle.
+        runCatching { await(5_000) { activity.viewModels().isPlaying } }
+        if (activity.viewModels().isPlaying) activity.viewModels().togglePlay()
 
         rule.onAllNodesWithText("library").onFirst().performClick()
         shot("09_library")
