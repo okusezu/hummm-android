@@ -39,6 +39,7 @@ import com.okusezu.hummm.playback.playTracks
 import com.okusezu.hummm.playback.replaceUpcoming
 import com.okusezu.hummm.playback.toggleShuffle
 import com.okusezu.hummm.playback.tracks
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -66,6 +67,16 @@ sealed interface Route {
     data object Settings : Route
     data object Login : Route
     data object Equalizer : Route
+}
+
+/** One load per key: starting it again, or [cancelAll], drops the earlier result instead of letting it land late. */
+class LatestLoads<K>(private val scope: CoroutineScope) {
+    private val jobs = mutableMapOf<K, Job>()
+    fun start(key: K, block: suspend () -> Unit) {
+        jobs[key]?.cancel()
+        jobs[key] = scope.launch { block() }
+    }
+    fun cancelAll() { jobs.values.forEach { it.cancel() }; jobs.clear() }
 }
 
 /** The three sections of the crate browser. */
@@ -314,6 +325,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadFeed() {
         feed = Load.Loading
+        aisleLoads.cancelAll() // a load still running would write the old feed's or old account's crates back
         crates.clear() // two aisles are built from the feed
         viewModelScope.launch { feed = load { music.feed() } }
     }
@@ -431,23 +443,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var aisle by mutableStateOf(if (account != null) Aisle.MINE else Aisle.RECOMMENDATIONS)
     val crates = mutableStateMapOf<Aisle, Load<List<Crate>>>()
 
+    private val aisleLoads = LatestLoads<Aisle>(viewModelScope)
+
     fun loadAisle(a: Aisle, force: Boolean = false) {
         if (!force && crates[a] != null) return
         crates[a] = Load.Loading
-        viewModelScope.launch {
+        aisleLoads.start(a) {
             crates[a] = when (a) {
                 Aisle.MINE -> if (account == null) Load.Err("Sign in to see your crates", needsSignIn = true)
                     else load { music.mineCrates() }
-                Aisle.RECOMMENDATIONS -> load { Crates.fromFeed(feedSections(), Item.Kind.ALBUM) + music.moodCrates() }
-                Aisle.TODAYS_VIBE -> load {
-                    val vibe = runCatching { music.vibeCrate(LocalDate.now()) }.getOrNull()
-                    Crates.fromFeed(feedSections(), Item.Kind.PLAYLIST) + listOfNotNull(vibe?.takeIf { it.records.isNotEmpty() })
+                Aisle.RECOMMENDATIONS -> feedSections().let { f -> load { Crates.fromFeed(f, Item.Kind.ALBUM) + music.moodCrates() } }
+                Aisle.TODAYS_VIBE -> feedSections().let { f ->
+                    load {
+                        val vibe = runCatching { music.vibeCrate(LocalDate.now()) }.getOrNull()
+                        Crates.fromFeed(f, Item.Kind.PLAYLIST) + listOfNotNull(vibe?.takeIf { it.records.isNotEmpty() })
+                    }
                 }
             }
         }
     }
 
-    private fun feedSections(): List<Section> = (feed as? Load.Ok)?.value ?: music.feed()
+    /** Waits for the feed loadFeed() is already fetching rather than fetching it a second time. */
+    private suspend fun feedSections(): List<Section> =
+        (snapshotFlow { feed }.first { it !is Load.Loading } as? Load.Ok)?.value.orEmpty()
 
     suspend fun moodRecords(params: String): Load<List<Item>> = cached("mood:$params") { music.moodRecords(params) }
 
