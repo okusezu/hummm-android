@@ -122,29 +122,6 @@ fun EntryRow(vm: AppViewModel, e: Entry, siblings: List<Track>) {
 }
 
 @Composable
-fun HomeScreen(vm: AppViewModel, padding: PaddingValues) {
-    Column(Modifier.fillMaxSize()) {
-        HummmTopBar(vm) {
-            IconButton(onClick = { vm.loadFeed() }) { Icon(Icons.Default.Refresh, "Refresh") }
-            IconButton(onClick = { vm.push(Route.Settings) }) { Icon(Icons.Default.Settings, "Settings") }
-        }
-        LoadView(vm.feed, onRetry = vm::loadFeed) { sections ->
-            LazyColumn(contentPadding = padding) {
-                if (vm.account == null) item {
-                    Text(
-                        "Guest mode: search, radio, vibes and lyrics all work. Sign in for your library and likes.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                }
-                items(sections, key = { it.title + it.entries.size }) { Shelf(vm, it) }
-                item { Spacer(Modifier.height(16.dp)) }
-            }
-        }
-    }
-}
-
-@Composable
 fun SearchScreen(vm: AppViewModel, padding: PaddingValues) {
     val focus = remember { FocusRequester() }
     val fm = LocalFocusManager.current

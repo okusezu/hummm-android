@@ -1,0 +1,218 @@
+package com.okusezu.hummm.ui
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.okusezu.hummm.data.Crate
+import com.okusezu.hummm.data.Crates
+import com.okusezu.hummm.data.Item
+import kotlinx.coroutines.launch
+
+/** "Album • Radiohead • 1997" → "Radiohead": the shelf subtitles carry the kind and year too. */
+private fun byline(item: Item): String =
+    item.subtitle.split(" • ").filterNot { it in setOf("Album", "Single", "EP", "Playlist") || it.matches(Regex("\\d{4}")) }
+        .joinToString(" • ")
+
+@Composable
+private fun Cover(url: String, modifier: Modifier) {
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
+        if (url.isNotEmpty()) AsyncImage(
+            model = url, contentDescription = null, contentScale = ContentScale.Crop,
+            filterQuality = FilterQuality.High, modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+/**
+ * A stack of records: the front cover large, up to two peeking out above it.
+ * Drag the front one up for the next record, down for the previous; tap opens it.
+ */
+@Composable
+fun RecordStack(
+    records: List<Item>,
+    index: Int,
+    onIndex: (Int) -> Unit,
+    onOpen: (Item) -> Unit,
+    showHint: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (records.isEmpty()) {
+        Box(modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+            Text("nothing in this crate", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
+    val i = index.coerceIn(records.indices)
+    val scope = rememberCoroutineScope()
+    val drag = remember(records, i) { Animatable(0f) }
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        val coverW = maxWidth - 48.dp
+        val density = LocalDensity.current
+        val coverPx = with(density) { coverW.toPx() }
+        val flingPx = with(density) { 1200.dp.toPx() }
+        val peekPx = with(density) { 10.dp.toPx() }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.padding(top = 24.dp).size(coverW)) {
+                for (d in minOf(2, records.size - 1) downTo 1) {
+                    Cover(
+                        records[(i + d) % records.size].thumbnail,
+                        Modifier.fillMaxSize().graphicsLayer {
+                            transformOrigin = TransformOrigin(0.5f, 0f)
+                            scaleX = 1f - 0.04f * d
+                            scaleY = 1f - 0.04f * d
+                            translationY = -peekPx * d
+                        }.alpha(if (d == 1) 0.6f else 0.35f),
+                    )
+                }
+                val front = Modifier.fillMaxSize().testTag("front-record")
+                    .graphicsLayer { translationY = drag.value }
+                    .let { m ->
+                        if (records.size <= 1) m else m.pointerInput(records, i) {
+                            val tracker = VelocityTracker()
+                            fun settle() {
+                                val v = tracker.calculateVelocity().y
+                                tracker.resetTracking()
+                                val dir = when {
+                                    drag.value < -coverPx * 0.25f || v < -flingPx -> +1 // up = next
+                                    drag.value > coverPx * 0.25f || v > flingPx -> -1
+                                    else -> 0
+                                }
+                                scope.launch {
+                                    if (dir == 0) drag.animateTo(0f, spring())
+                                    else {
+                                        drag.animateTo(-dir * coverPx * 1.2f, tween(160))
+                                        onIndex(Crates.step(i, records.size, dir))
+                                        drag.snapTo(0f)
+                                    }
+                                }
+                            }
+                            detectVerticalDragGestures(
+                                onDragEnd = { settle() },
+                                onDragCancel = { scope.launch { drag.animateTo(0f, spring()) } },
+                            ) { change, dy ->
+                                change.consume()
+                                tracker.addPosition(change.uptimeMillis, change.position)
+                                scope.launch { drag.snapTo(drag.value + dy) }
+                            }
+                        }
+                    }
+                    .clickable { onOpen(records[i]) }
+                Cover(records[i].thumbnail, front)
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                records[i].title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp),
+            )
+            Text(
+                listOf(byline(records[i]), "${i + 1}/${records.size}").filter { it.isNotEmpty() }.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp),
+            )
+            if (showHint) {
+                Spacer(Modifier.height(12.dp))
+                Text("↕ swipe", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+/** Home: the record-shop crate browser. Swipe sideways between crates; tabs pick the aisle. */
+@Composable
+fun CrateScreen(vm: AppViewModel, padding: PaddingValues) {
+    val hintSeen by vm.settings.swipeHintSeen.collectAsState()
+    LaunchedEffect(vm.aisle, vm.crates[vm.aisle] == null) { vm.loadAisle(vm.aisle) }
+    Column(Modifier.fillMaxSize().padding(padding)) {
+        HummmTopBar(vm) {
+            IconButton(onClick = { vm.loadFeed() }) { Icon(Icons.Default.Refresh, "Refresh") }
+            IconButton(onClick = { vm.push(Route.Settings) }) { Icon(Icons.Default.Settings, "Settings") }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Aisle.entries.forEach { a -> TermTab(a.label, selected = vm.aisle == a, onClick = { vm.aisle = a }) }
+        }
+        LoadView(vm.crates[vm.aisle], onRetry = { vm.loadAisle(vm.aisle, force = true) }, onSignIn = { vm.push(Route.Login) }) { crates ->
+            if (crates.isEmpty()) Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    if (vm.aisle == Aisle.MINE) "play something and your crates fill up" else "nothing here yet",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else key(vm.aisle) {
+                val pager = rememberPagerState { crates.size }
+                HorizontalPager(pager, Modifier.fillMaxSize()) { p ->
+                    CratePage(vm, crates[p], showHint = !hintSeen)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CratePage(vm: AppViewModel, crate: Crate, showHint: Boolean) {
+    var index by rememberSaveable(vm.aisle, crate.title) { mutableIntStateOf(0) }
+    var records by remember(crate) { mutableStateOf<Load<List<Item>>>(if (crate.moodParams == null) Load.Ok(crate.records) else Load.Loading) }
+    crate.moodParams?.let { params -> LaunchedEffect(crate) { records = vm.moodRecords(params) } }
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            crate.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        when (val r = records) {
+            Load.Loading -> Text("loading…", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(48.dp))
+            is Load.Err -> Text(r.message, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(48.dp))
+            is Load.Ok -> RecordStack(
+                r.value, index,
+                onIndex = { index = it; if (showHint) vm.settings.setSwipeHintSeen(true) },
+                onOpen = vm::open, showHint = showHint,
+            )
+        }
+    }
+}

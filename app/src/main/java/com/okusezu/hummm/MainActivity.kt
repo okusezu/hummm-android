@@ -39,7 +39,7 @@ import com.okusezu.hummm.playback.VoiceSearch
 import com.okusezu.hummm.ui.AppViewModel
 import com.okusezu.hummm.ui.DetailScreen
 import com.okusezu.hummm.ui.EqualizerScreen
-import com.okusezu.hummm.ui.HomeScreen
+import com.okusezu.hummm.ui.CrateScreen
 import com.okusezu.hummm.ui.HummmTheme
 import com.okusezu.hummm.ui.LibraryListScreen
 import com.okusezu.hummm.ui.LibraryScreen
@@ -128,7 +128,7 @@ private fun App(vm: AppViewModel) {
                     Route.Login -> LoginScreen(vm)
                     Route.Equalizer -> EqualizerScreen(vm, padding)
                     null -> when (vm.tab) {
-                        Tab.HOME -> HomeScreen(vm, padding)
+                        Tab.HOME -> CrateScreen(vm, padding)
                         Tab.SEARCH -> SearchScreen(vm, padding)
                         Tab.VIBE -> VibeScreen(vm, padding)
                         Tab.LIBRARY -> LibraryScreen(vm, padding)
