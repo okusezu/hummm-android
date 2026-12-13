@@ -98,7 +98,7 @@ fun MainTabs(vm: AppViewModel) {
     val page = MaterialTheme.colorScheme.background
     Row(
         Modifier.fillMaxWidth().padding(top = 10.dp)
-            .drawBehind { drawLine(accent, Offset(0f, size.height - 0.5.dp.toPx()), Offset(size.width, size.height - 0.5.dp.toPx()), 1.dp.toPx()) }
+            .drawBehind { drawLine(accent, Offset(0f, size.height - 1.dp.toPx()), Offset(size.width, size.height - 1.dp.toPx()), 2.dp.toPx()) }
             .padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -107,7 +107,7 @@ fun MainTabs(vm: AppViewModel) {
             Box(
                 Modifier.weight(1f)
                     // The open tab stands taller and covers the rule beneath it.
-                    .padding(top = if (on) 0.dp else 4.dp)
+                    .padding(top = if (on) 0.dp else 4.dp, bottom = if (on) 0.dp else 2.dp) // the rest stop on the rule
                     .background(if (on) page else MaterialTheme.colorScheme.surfaceVariant)
                     .drawBehind {
                         val w = 1.dp.toPx(); val c = if (on) accent else rule
@@ -127,6 +127,7 @@ fun MainTabs(vm: AppViewModel) {
             }
         }
     }
+    Spacer(Modifier.height(10.dp))
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
