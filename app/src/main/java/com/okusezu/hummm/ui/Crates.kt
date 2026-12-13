@@ -103,8 +103,11 @@ fun RecordStack(
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         // The records behind step up and to the right, so a corner of each next sleeve shows.
         val stepOff = 28.dp
-        // 70% of the width: big, but the hint and aisle buttons still fit above the now-playing bar.
-        val coverW = maxWidth * 0.7f
+        // Up to 70% of the width, but never taller than the space left once the captions and
+        // hint below are counted (they grow with the phone's font size), so nothing gets squeezed.
+        val captions = 40.dp + 64.dp * LocalDensity.current.fontScale
+        val coverW = if (constraints.hasBoundedHeight) minOf(maxWidth * 0.7f, maxHeight - stepOff * 2 - 8.dp - captions).coerceAtLeast(96.dp)
+            else maxWidth * 0.7f
         val density = LocalDensity.current
         val coverPx = with(density) { coverW.toPx() }
         val flingPx = with(density) { 1200.dp.toPx() }
@@ -206,8 +209,11 @@ fun CrateScreen(vm: AppViewModel, padding: PaddingValues) {
             Text(
                 "search songs, albums, artists", style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
+        // The crates take whatever height is left, so the aisle buttons below never get squeezed.
+        Box(Modifier.weight(1f).fillMaxWidth()) {
         LoadView(vm.crates[vm.aisle], onRetry = { vm.loadAisle(vm.aisle, force = true) }, onSignIn = { vm.push(Route.Login) }) { crates ->
             if (crates.isEmpty()) Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
                 Text(
@@ -217,16 +223,17 @@ fun CrateScreen(vm: AppViewModel, padding: PaddingValues) {
             } else key(vm.aisle) {
                 val pager = rememberPagerState { crates.size }
                 val scope = rememberCoroutineScope()
-                HorizontalPager(pager, Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) { p ->
+                HorizontalPager(pager, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { p ->
                     CratePage(vm, crates[p], showHint = !hintSeen, page = p, count = crates.size) { dir ->
                         scope.launch { pager.animateScrollToPage(p + dir) }
                     }
                 }
             }
         }
+        }
         // The aisles as real buttons, centred under the records, so it's clear they can be tapped.
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 36.dp, bottom = 12.dp),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
             Aisle.entries.forEach { a -> AisleButton(a.short, selected = vm.aisle == a) { vm.aisle = a } }
@@ -254,7 +261,7 @@ private fun CratePage(vm: AppViewModel, crate: Crate, showHint: Boolean, page: I
     var index by rememberSaveable(vm.aisle, crate.title) { mutableIntStateOf(0) }
     var records by remember(crate) { mutableStateOf<Load<List<Item>>>(if (crate.moodParams == null) Load.Ok(crate.records) else Load.Loading) }
     crate.moodParams?.let { params -> LaunchedEffect(crate) { records = vm.moodRecords(params) } }
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         CrateHeader(crate.title, page, count, onMove)
         when (val r = records) {
             Load.Loading -> Text("loading…", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(48.dp))
@@ -262,7 +269,7 @@ private fun CratePage(vm: AppViewModel, crate: Crate, showHint: Boolean, page: I
             is Load.Ok -> RecordStack(
                 r.value, index,
                 onIndex = { index = it; if (showHint) vm.settings.setSwipeHintSeen(true) },
-                onOpen = vm::open, showHint = showHint,
+                onOpen = vm::open, showHint = showHint, modifier = Modifier.weight(1f),
             )
         }
     }
@@ -281,14 +288,10 @@ fun CrateHeader(title: String, page: Int, count: Int, onMove: (Int) -> Unit) {
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Arrow("‹", page > 0, -1)
-        // The crate's name on its own line, where it is (2/12) underneath.
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = accent,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            )
-            Text("${page + 1}/$count", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Text(
+            title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = accent,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
+        )
         Arrow("›", page < count - 1, +1)
     }
 }

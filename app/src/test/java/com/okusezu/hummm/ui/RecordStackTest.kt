@@ -79,11 +79,11 @@ class RecordStackTest {
         rule.onNodeWithText("↑↓ flip records   ←→ next crate").assertExists()
     }
 
-    @Test fun crateHeaderShowsPositionAndArrows() {
+    @Test fun crateHeaderShowsNameAndArrowsButNoCount() {
         var moved = 0
         rule.setContent { HummmTheme { Surface { CrateHeader("New releases", page = 1, count = 12, onMove = { moved += it }) } } }
         rule.onNodeWithText("New releases").assertExists()
-        rule.onNodeWithText("2/12").assertExists()
+        rule.onAllNodesWithText("2/12").assertCountEquals(0)
         rule.onNodeWithText("›").performClick()
         rule.onNodeWithText("‹").performClick()
         rule.onNodeWithText("›").performClick()
