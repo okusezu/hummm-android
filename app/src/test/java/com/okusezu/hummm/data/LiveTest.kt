@@ -45,4 +45,15 @@ class LiveTest {
             assertEquals(206, resp.code)
         }
     }
+
+    @Test fun crateSources() {
+        live()
+        val moods = music.moodCrates()
+        assertTrue(moods.isNotEmpty() && moods.all { it.moodParams != null })
+        val pls = music.moodRecords(moods.first().moodParams!!)
+        assertTrue(pls.isNotEmpty() && pls.all { it.kind == Item.Kind.PLAYLIST })
+        val radiohead = music.search("radiohead").flatMap { it.entries }.filterIsInstance<Item>().first { it.kind == Item.Kind.ARTIST }
+        assertTrue(music.artistAlbums(radiohead.id).any { it.title == "OK Computer" })
+        assertTrue(music.vibeCrate(java.time.LocalDate.of(2026, 12, 13)).records.isNotEmpty())
+    }
 }

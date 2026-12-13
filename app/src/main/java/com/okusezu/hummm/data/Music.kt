@@ -98,6 +98,27 @@ class Music(val api: InnerTube) {
     /** Artist page shelves: top songs, albums, singles, related artists… */
     fun artistSections(channelId: String): List<Section> = Parse.sections(artist(channelId))
 
+    fun artistAlbums(channelId: String): List<Item> =
+        artistSections(channelId).flatMap { it.entries }.filterIsInstance<Item>().filter { it.kind == Item.Kind.ALBUM }.distinctBy { it.id }
+
+    // ---- crates ----------------------------------------------------------------
+
+    fun history(): List<Track> { requireAuth(); return Parse.tracks(api.browse("FEmusic_history")) }
+
+    fun mineCrates(): List<Crate> = Crates.topArtists(history()).mapNotNull { (id, name) ->
+        runCatching { artistAlbums(id) }.getOrDefault(emptyList()).takeIf { it.isNotEmpty() }?.let { Crate(name, it) }
+    }
+
+    fun moodCrates(): List<Crate> = moods().map { (name, params) -> Crate(name, moodParams = params) }
+
+    fun moodRecords(params: String): List<Item> = Parse.entries(api.browse("FEmusic_moods_and_genres_category", params))
+        .filterIsInstance<Item>().filter { it.kind == Item.Kind.PLAYLIST }
+
+    fun vibeCrate(date: java.time.LocalDate): Crate {
+        val seed = Crates.vibeSeed(date)
+        return Crate("hummm vibe · $seed", Crates.albumsOf(vibe(seed).second))
+    }
+
     // ---- library (auth) ------------------------------------------------------
 
     fun librarySongs(): List<Track> { requireAuth(); return browseAll("FEmusic_liked_videos", 500) }
@@ -241,8 +262,7 @@ class Music(val api: InnerTube) {
 
     private fun moodPool(mood: String): List<Track> {
         moods()[mood]?.let { params ->
-            val playlists = Parse.entries(api.browse("FEmusic_moods_and_genres_category", params))
-                .filterIsInstance<Item>().filter { it.kind == Item.Kind.PLAYLIST }.shuffled()
+            val playlists = moodRecords(params).shuffled()
             for (p in playlists.take(2)) {
                 val tracks = runCatching { playlist(p.id, 60) }.getOrDefault(emptyList())
                 if (tracks.isNotEmpty()) return tracks
