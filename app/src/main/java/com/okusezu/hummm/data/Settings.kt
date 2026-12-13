@@ -61,6 +61,13 @@ class Settings(context: Context) {
     val eq: StateFlow<List<Int>> = _eq.first.asStateFlow()
     fun setEq(levels: List<Int>) = _eq.second(levels)
 
+    /** The crate browser's "swipe" hint goes away after the first flip. */
+    private val _swipeHintSeen = pref(prefs.getBoolean("swipe_hint_seen", false)) {
+        prefs.edit().putBoolean("swipe_hint_seen", it).apply()
+    }
+    val swipeHintSeen: StateFlow<Boolean> = _swipeHintSeen.first.asStateFlow()
+    fun setSwipeHintSeen(seen: Boolean) = _swipeHintSeen.second(seen)
+
     private val _cookie = pref(prefs.getString("cookie", null)) {
         prefs.edit().putString("cookie", it).apply()
     }

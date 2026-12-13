@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.ComponentName
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -16,6 +17,8 @@ import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.okusezu.hummm.HummmApp
+import com.okusezu.hummm.data.Crate
+import com.okusezu.hummm.data.Crates
 import com.okusezu.hummm.data.InnerTube
 import com.okusezu.hummm.data.Item
 import com.okusezu.hummm.data.Lyrics
@@ -23,6 +26,7 @@ import com.okusezu.hummm.data.Music
 import com.okusezu.hummm.data.NotSignedInException
 import com.okusezu.hummm.data.Section
 import com.okusezu.hummm.data.Track
+import java.time.LocalDate
 import com.okusezu.hummm.playback.Discovery
 import com.okusezu.hummm.playback.PlaybackService
 import com.okusezu.hummm.playback.QueueState
@@ -63,6 +67,9 @@ sealed interface Route {
     data object Login : Route
     data object Equalizer : Route
 }
+
+/** The three sections of the crate browser. */
+enum class Aisle(val label: String) { MINE("mine"), RECOMMENDATIONS("recommendations"), TODAYS_VIBE("today's vibe") }
 
 enum class PlayerPage { NOW_PLAYING, QUEUE, LYRICS }
 
@@ -307,6 +314,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadFeed() {
         feed = Load.Loading
+        crates.clear() // two aisles are built from the feed
         viewModelScope.launch { feed = load { music.feed() } }
     }
 
@@ -396,6 +404,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             r.onSuccess { name ->
                 settings.signIn(cookie, name)
                 account = name
+                aisle = Aisle.MINE
                 pageCache.clear()
                 loadFeed()
                 say("Signed in as $name")
@@ -410,12 +419,37 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun signOut() {
         settings.signOut()
         account = null
+        aisle = Aisle.RECOMMENDATIONS
         likedIds.clear()
         pageCache.clear()
         android.webkit.CookieManager.getInstance().removeAllCookies(null)
         loadFeed()
         say("Signed out")
     }
+
+    // ---- crates ------------------------------------------------------------------------
+    var aisle by mutableStateOf(if (account != null) Aisle.MINE else Aisle.RECOMMENDATIONS)
+    val crates = mutableStateMapOf<Aisle, Load<List<Crate>>>()
+
+    fun loadAisle(a: Aisle, force: Boolean = false) {
+        if (!force && crates[a] != null) return
+        crates[a] = Load.Loading
+        viewModelScope.launch {
+            crates[a] = when (a) {
+                Aisle.MINE -> if (account == null) Load.Err("Sign in to see your crates", needsSignIn = true)
+                    else load { music.mineCrates() }
+                Aisle.RECOMMENDATIONS -> load { Crates.fromFeed(feedSections(), Item.Kind.ALBUM) + music.moodCrates() }
+                Aisle.TODAYS_VIBE -> load {
+                    val vibe = runCatching { music.vibeCrate(LocalDate.now()) }.getOrNull()
+                    Crates.fromFeed(feedSections(), Item.Kind.PLAYLIST) + listOfNotNull(vibe?.takeIf { it.records.isNotEmpty() })
+                }
+            }
+        }
+    }
+
+    private fun feedSections(): List<Section> = (feed as? Load.Ok)?.value ?: music.feed()
+
+    suspend fun moodRecords(params: String): Load<List<Item>> = cached("mood:$params") { music.moodRecords(params) }
 
     init {
         loadFeed()
