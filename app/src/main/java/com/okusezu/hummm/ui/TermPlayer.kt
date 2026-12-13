@@ -231,19 +231,16 @@ private fun cellWidth() = with(LocalDensity.current) {
  * same length. [actions] sit at the right as tappable words.
  */
 @Composable
-private fun PanelTitle(title: String, detail: String = "", onTitle: (() -> Unit)? = null, actions: List<Pair<String, () -> Unit>> = emptyList()) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(title) }
-                if (detail.isNotEmpty()) withStyle(dimStyle) { append(" · $detail") }
-            },
-            Modifier.weight(1f).clickable(enabled = onTitle != null) { onTitle?.invoke() },
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
+private fun PanelTitle(title: String, detail: String = "", actions: List<Pair<String, () -> Unit>> = emptyList()) {
+    // Title centred, the detail underneath in brackets like the crates' "1/37", actions below that.
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        if (detail.isNotEmpty()) Text(
+            "($detail)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
-        TermActions(actions)
+        if (actions.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) { TermActions(actions) }
     }
-    Text("─".repeat(title.length), color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** Tappable words separated by dim dots, e.g. "clear · save". */
@@ -334,14 +331,10 @@ private fun QueuePanel(vm: AppViewModel) {
     fun needsAccount(block: () -> Unit) = { if (vm.music.authed) block() else vm.say("That needs sign-in. Open Library → Settings") }
     // Inset from the edges so the queue sits inside the top section rather than filling it.
     Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 16.dp)) {
-        // "Queue" centred, the count underneath in brackets like the crates' "1/37", actions below that.
-        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Queue", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            if (vm.queue.isNotEmpty()) Text("(${vm.queue.size} songs)", style = MaterialTheme.typography.labelMedium, color = dim)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TermActions(listOf("clear" to vm::clearUpcoming, "save" to needsAccount { saving = true }, "close" to { vm.playerPage = PlayerPage.NOW_PLAYING }))
-            }
-        }
+        PanelTitle(
+            "Queue", if (vm.queue.isEmpty()) "" else "${vm.queue.size} songs",
+            actions = listOf("clear" to vm::clearUpcoming, "save" to needsAccount { saving = true }, "close" to { vm.playerPage = PlayerPage.NOW_PLAYING }),
+        )
         if (vm.queue.isEmpty()) {
             Text("Queue is empty. Search, browse the library or set a vibe.", color = dim)
             return@Column
@@ -408,7 +401,8 @@ private fun LyricsPanel(vm: AppViewModel) {
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
     val t = vm.current
     LaunchedEffect(t?.videoId) { vm.loadLyrics(); vm.lyricsFollow = true }
-    Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
+    // Same inset as the queue.
+    Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 16.dp)) {
         PanelTitle(
             "Lyrics", t?.let { "${it.title} — ${it.artist}" }.orEmpty(),
             actions = if (vm.lyricsFollow) emptyList() else listOf("follow" to { vm.lyricsFollow = true }),
@@ -442,7 +436,9 @@ private fun LyricsPanel(vm: AppViewModel) {
                     line.text.ifBlank { " " },
                     Modifier.fillMaxWidth()
                         .clickable(enabled = lyr.timed) { line.startMs?.let { vm.seekTo(it) }; vm.lyricsFollow = true }
-                        .padding(vertical = 2.dp),
+                        .padding(horizontal = 6.dp, vertical = 7.dp),
+                    // Same sans-serif and row spacing as the queue.
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.SansSerif),
                     color = when {
                         i == cur -> accent
                         lyr.timed -> dim

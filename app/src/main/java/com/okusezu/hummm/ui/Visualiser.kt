@@ -4,9 +4,6 @@ import android.app.Activity
 import android.content.ContextWrapper
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -139,22 +136,6 @@ private fun SceneCanvas(scene: Scene, colors: VisColors, running: Boolean = true
         tick // redraw every frame
         with(scene) { draw(colors) }
     }
-}
-
-/**
- * A short strip of the chosen visualiser style, shown above the now-playing bar.
- * Tap opens the full-screen visualiser. Hidden while casting (no local audio) or with the player open.
- */
-@Composable
-fun MiniVisualiser(vm: AppViewModel) {
-    val casting by CastStatus.device.collectAsState()
-    if (vm.current == null || vm.playerOpen || casting != null) return
-    VisPanel(
-        running = vm.isPlaying, fontSize = 8.sp,
-        modifier = Modifier.fillMaxWidth().height(56.dp).clickable {
-            vm.playerPage = PlayerPage.NOW_PLAYING; vm.visualiser = true; vm.playerOpen = true
-        },
-    )
 }
 
 /** The chosen visualiser style drawn into [modifier]'s box, with cells of [fontSize] text. */

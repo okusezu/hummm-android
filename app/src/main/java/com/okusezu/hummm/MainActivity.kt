@@ -45,7 +45,6 @@ import com.okusezu.hummm.ui.LibraryListScreen
 import com.okusezu.hummm.ui.LibraryScreen
 import com.okusezu.hummm.ui.LoginScreen
 import com.okusezu.hummm.ui.MiniPlayer
-import com.okusezu.hummm.ui.MiniVisualiser
 import com.okusezu.hummm.ui.UpdateBar
 import com.okusezu.hummm.ui.PlayerSheet
 import com.okusezu.hummm.ui.Route
@@ -109,8 +108,7 @@ private fun App(vm: AppViewModel) {
                     // The tabs live at the top now; the bottom is just what's playing.
                     if (vm.current != null) HorizontalDivider()
                     UpdateBar(vm)
-                    // Now playing sits at the very bottom, the visualiser just above it.
-                    MiniVisualiser(vm)
+                    // Now playing sits at the very bottom.
                     MiniPlayer(vm)
                 }
             },

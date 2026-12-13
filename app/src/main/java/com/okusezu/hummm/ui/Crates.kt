@@ -103,8 +103,8 @@ fun RecordStack(
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         // The records behind step up and to the right, so a corner of each next sleeve shows.
         val stepOff = 28.dp
-        // Kept to 60% of the width so the hint and aisle buttons still fit above the now-playing bar.
-        val coverW = maxWidth * 0.6f
+        // 70% of the width: big, but the hint and aisle buttons still fit above the now-playing bar.
+        val coverW = maxWidth * 0.7f
         val density = LocalDensity.current
         val coverPx = with(density) { coverW.toPx() }
         val flingPx = with(density) { 1200.dp.toPx() }

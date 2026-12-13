@@ -88,7 +88,7 @@ fun HummmTopBar(vm: AppViewModel, title: String? = null, actions: @Composable ()
 }
 
 /**
- * home · search · vibe · library as folder tabs: a rule runs along the bottom, the open
+ * home · vibe · library as folder tabs: a rule runs along the bottom, the open
  * tab is outlined in the accent and breaks through it into the page, the rest sit behind.
  */
 @Composable
@@ -102,8 +102,9 @@ fun MainTabs(vm: AppViewModel) {
             .padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        listOf(Tab.HOME to "home", Tab.SEARCH to "search", Tab.VIBE to "vibe", Tab.LIBRARY to "library").forEach { (tab, label) ->
-            val on = vm.tab == tab && vm.stack.isEmpty()
+        // No search tab: home's search box opens search, so home stays the open tab while searching.
+        listOf(Tab.HOME to "home", Tab.VIBE to "vibe", Tab.LIBRARY to "library").forEach { (tab, label) ->
+            val on = vm.stack.isEmpty() && (vm.tab == tab || (tab == Tab.HOME && vm.tab == Tab.SEARCH))
             Box(
                 Modifier.weight(1f)
                     // The open tab stands taller and covers the rule beneath it.

@@ -105,7 +105,7 @@ class ScreenshotTest {
         await { activity.viewModels().tab == Tab.SEARCH }
         rule.onAllNodesWithText("home").onFirst().performClick()
 
-        rule.onAllNodesWithText("search").onFirst().performClick()
+        rule.onNodeWithText("search songs, albums, artists").performClick() // the home search box; there's no search tab
         rule.onNode(hasSetTextAction()).performTextInput("radiohead")
         rule.onNode(hasSetTextAction()).performImeAction()
         waitText("Songs")
