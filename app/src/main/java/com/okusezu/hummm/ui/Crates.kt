@@ -162,7 +162,7 @@ fun RecordStack(
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                records[i].title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                records[i].title, style = MaterialTheme.typography.bodyMedium, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp),
             )
             // The position is its own Text so a long byline's ellipsis never swallows it.
@@ -225,7 +225,7 @@ fun CrateScreen(vm: AppViewModel, padding: PaddingValues) {
         }
         // The aisles as real buttons, centred under the records, so it's clear they can be tapped.
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 36.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
             Aisle.entries.forEach { a -> AisleButton(a.short, selected = vm.aisle == a) { vm.aisle = a } }
@@ -280,12 +280,14 @@ fun CrateHeader(title: String, page: Int, count: Int, onMove: (Int) -> Unit) {
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Arrow("‹", page > 0, -1)
-        Text(
-            title, style = MaterialTheme.typography.titleSmall, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End, modifier = Modifier.weight(1f),
-        )
-        Text("${page + 1}/$count", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f).padding(start = 10.dp))
+        // The crate's name on its own line, where it is (2/12) underneath.
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = accent,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            )
+            Text("${page + 1}/$count", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Arrow("›", page < count - 1, +1)
     }
 }
