@@ -80,7 +80,9 @@ class LatestLoads<K>(private val scope: CoroutineScope) {
 }
 
 /** The three sections of the crate browser. */
-enum class Aisle(val label: String) { MINE("mine"), RECOMMENDATIONS("recommendations"), TODAYS_VIBE("today's vibe") }
+enum class Aisle(val label: String, val short: String) {
+    MINE("mine", "mine"), RECOMMENDATIONS("recommendations", "recommendations"), TODAYS_VIBE("today's vibe", "vibe"),
+}
 
 enum class PlayerPage { NOW_PLAYING, QUEUE, LYRICS }
 

@@ -45,6 +45,7 @@ import com.okusezu.hummm.ui.LibraryListScreen
 import com.okusezu.hummm.ui.LibraryScreen
 import com.okusezu.hummm.ui.LoginScreen
 import com.okusezu.hummm.ui.MiniPlayer
+import com.okusezu.hummm.ui.MiniVisualiser
 import com.okusezu.hummm.ui.PlayerSheet
 import com.okusezu.hummm.ui.Route
 import com.okusezu.hummm.ui.SearchScreen
@@ -103,18 +104,20 @@ private fun App(vm: AppViewModel) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                Column {
-                    MiniPlayer(vm)
+                Column(Modifier.navigationBarsPadding()) {
                     // The desktop app's mode bar: a rule, then the tabs as text.
                     HorizontalDivider()
                     Row(
-                        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
                         listOf(Tab.HOME to "home", Tab.SEARCH to "search", Tab.VIBE to "vibe", Tab.LIBRARY to "library").forEach { (tab, label) ->
                             TermTab(label, selected = vm.tab == tab && vm.stack.isEmpty(), onClick = { vm.selectTab(tab) })
                         }
                     }
+                    // Now playing sits at the very bottom, the visualiser just above it.
+                    MiniVisualiser(vm)
+                    MiniPlayer(vm)
                 }
             },
         ) { inner ->

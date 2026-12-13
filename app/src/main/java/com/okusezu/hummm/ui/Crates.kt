@@ -46,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.graphicsLayer
@@ -194,12 +195,17 @@ fun CrateScreen(vm: AppViewModel, padding: PaddingValues) {
             IconButton(onClick = { vm.push(Route.Settings) }) { Icon(Icons.Default.Settings, "Settings") }
         }
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
-                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
-                .background(MaterialTheme.colorScheme.surfaceVariant).padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).height(56.dp)
+                .border(2.dp, MaterialTheme.colorScheme.primary)
+                .clickable { vm.openSearch() }.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Aisle.entries.forEach { a -> TermTab(a.label, selected = vm.aisle == a, onClick = { vm.aisle = a }) }
+            Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                "search songs, albums, artists", style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface,
+            )
         }
         LoadView(vm.crates[vm.aisle], onRetry = { vm.loadAisle(vm.aisle, force = true) }, onSignIn = { vm.push(Route.Login) }) { crates ->
             if (crates.isEmpty()) Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
@@ -217,16 +223,28 @@ fun CrateScreen(vm: AppViewModel, padding: PaddingValues) {
                 }
             }
         }
+        // The aisles as real buttons, centred under the records, so it's clear they can be tapped.
         Row(
-            Modifier.fillMaxWidth().padding(16.dp).height(56.dp)
-                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
-                .clickable { vm.openSearch() }.padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
-            Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(12.dp))
-            Text("search songs, albums, artists", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Aisle.entries.forEach { a -> AisleButton(a.short, selected = vm.aisle == a) { vm.aisle = a } }
         }
+    }
+}
+
+@Composable
+private fun AisleButton(label: String, selected: Boolean, onClick: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    Box(
+        Modifier.border(1.dp, accent).background(if (selected) accent else MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else accent,
+        )
     }
 }
 

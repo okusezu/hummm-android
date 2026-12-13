@@ -89,7 +89,7 @@ class ScreenshotTest {
     @Test fun tour() {
         waitText("1/")
         shot("01_home")
-        rule.onAllNodesWithText("today's vibe").onFirst().performClick()
+        rule.onAllNodesWithText("vibe").onFirst().performClick()
         // The hummm vibe crate is the last page; check it loaded rather than looking for it on screen.
         await(90_000) { (activity.viewModels().crates[Aisle.TODAYS_VIBE] as? Load.Ok)?.value?.any { it.title.startsWith("hummm vibe") } == true }
         shot("01b_todays_vibe")
@@ -115,7 +115,15 @@ class ScreenshotTest {
         await { activity.viewModels().current != null }
         rule.onAllNodesWithText("Airbag").onFirst().performClick() // mini player → full player
         Thread.sleep(4000)
-        shot("04_mini_player")
+        withFakeAudio {
+            // The bottom visualiser strip redraws every frame while playing: step the clock by hand.
+            rule.mainClock.autoAdvance = false
+            repeat(60) { rule.mainClock.advanceTimeBy(16); shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(16) }
+            capture("04_mini_player")
+            if (activity.viewModels().isPlaying) activity.viewModels().togglePlay() // freeze it so the rest can idle
+            repeat(10) { rule.mainClock.advanceTimeBy(16); shadowOf(android.os.Looper.getMainLooper()).idle() }
+            rule.mainClock.autoAdvance = true
+        }
         activity.viewModels().playerOpen = true
         shot("05_now_playing")
         activity.viewModels().settings.setArt(true)
@@ -150,6 +158,7 @@ class ScreenshotTest {
         rule.onAllNodesWithText("late night drive").onFirst().performClick()
         await(60_000) { !activity.viewModels().vibeBusy }
         shot("08_vibe")
+        if (activity.viewModels().isPlaying) activity.viewModels().togglePlay() // the vibe started a song: freeze the bottom strip
 
         rule.onAllNodesWithText("library").onFirst().performClick()
         shot("09_library")

@@ -33,8 +33,11 @@ object Spectrum : TeeAudioProcessor.AudioBufferSink {
 
     @Volatile var sampleRate = 44_100; private set
     @Volatile private var bufferUs = 250_000L
-    /** Only copy samples while the visualiser is on screen. */
-    @Volatile var listening = false
+    /** Only copy samples while a visualiser is on screen (the bottom strip and the full screen can overlap). */
+    private val listeners = java.util.concurrent.atomic.AtomicInteger()
+    val listening get() = listeners.get() > 0
+    fun listen() { listeners.incrementAndGet() }
+    fun unlisten() { listeners.updateAndGet { maxOf(0, it - 1) } }
 
     val bufferSizes = DefaultAudioSink.AudioTrackBufferSizeProvider { minBuf, enc, mode, frameSize, rate, bitrate, speed ->
         DefaultAudioSink.AudioTrackBufferSizeProvider.DEFAULT

@@ -4,6 +4,9 @@ import android.app.Activity
 import android.content.ContextWrapper
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -69,8 +72,8 @@ fun Visualiser(artUrl: String, onClose: () -> Unit) {
     LaunchedEffect(labelShown) { delay(if (labelShown == 0) 2500 else 1500); label = null }
     ImmersiveWhileShown()
     DisposableEffect(Unit) {
-        Spectrum.listening = true
-        onDispose { Spectrum.listening = false }
+        Spectrum.listen()
+        onDispose { Spectrum.unlisten() }
     }
 
     BoxWithConstraints(
@@ -95,23 +98,8 @@ fun Visualiser(artUrl: String, onClose: () -> Unit) {
         val grid = remember(constraints.maxWidth, constraints.maxHeight, cell) {
             Grid(cell.width.toFloat(), cell.height.toFloat(), constraints.maxWidth, constraints.maxHeight)
         }
-        val audio = remember { AudioFrame() }
         val scene = remember(style, grid) { scene(style, grid, glyphs) }
-        var tick by remember { mutableLongStateOf(0L) }
-        LaunchedEffect(scene) {
-            var last = 0L
-            while (true) withFrameNanos { now ->
-                val dt = if (last == 0L) 1f / 60 else (now - last) / 1e9f
-                last = now
-                audio.read()
-                scene.step(dt, audio)
-                tick = now
-            }
-        }
-        Canvas(Modifier.fillMaxSize()) {
-            tick // redraw every frame
-            with(scene) { draw(colors) }
-        }
+        SceneCanvas(scene, colors)
         if (style == VisStyle.CIRCLE && art && artUrl.isNotEmpty()) {
             val d = with(LocalDensity.current) { (circleRadius(grid.w, grid.h) * 2 * 0.86f).toDp() }
             AsyncImage(
@@ -127,6 +115,61 @@ fun Visualiser(artUrl: String, onClose: () -> Unit) {
             note, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp),
             color = colors.dim, style = MaterialTheme.typography.bodySmall,
         )
+    }
+}
+
+/** Draws [scene], stepping it with the live audio every frame. */
+@Composable
+private fun SceneCanvas(scene: Scene, colors: VisColors, running: Boolean = true) {
+    val audio = remember { AudioFrame() }
+    var tick by remember { mutableLongStateOf(0L) }
+    // Stopped (frozen) while paused, so the bottom strip doesn't burn frames for nothing.
+    if (running) LaunchedEffect(scene) {
+        var last = 0L
+        while (true) withFrameNanos { now ->
+            val dt = if (last == 0L) 1f / 60 else (now - last) / 1e9f
+            last = now
+            audio.read()
+            scene.step(dt, audio)
+            tick = now
+        }
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        tick // redraw every frame
+        with(scene) { draw(colors) }
+    }
+}
+
+/**
+ * A short strip of the chosen visualiser style, shown above the now-playing bar.
+ * Tap opens the full-screen visualiser. Hidden while casting (no local audio) or with the player open.
+ */
+@Composable
+fun MiniVisualiser(vm: AppViewModel) {
+    val casting by CastStatus.device.collectAsState()
+    if (vm.current == null || vm.playerOpen || casting != null) return
+    val style = VisStyle.named(HummmApp.instance.settings.visualStyle.collectAsState().value)
+    val colors = VisColors(
+        MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.onSurface,
+    )
+    val text = MaterialTheme.typography.bodySmall.copy(fontSize = 8.sp)
+    val measurer = rememberTextMeasurer()
+    val cell = remember(measurer) { measurer.measure("█", text).size }
+    val glyphs = remember(measurer) { Glyphs(measurer, text) }
+    DisposableEffect(Unit) {
+        Spectrum.listen()
+        onDispose { Spectrum.unlisten() }
+    }
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().height(56.dp).clickable {
+            vm.playerPage = PlayerPage.NOW_PLAYING; vm.visualiser = true; vm.playerOpen = true
+        },
+    ) {
+        val grid = remember(constraints.maxWidth, constraints.maxHeight, cell) {
+            Grid(cell.width.toFloat(), cell.height.toFloat(), constraints.maxWidth, constraints.maxHeight)
+        }
+        val scene = remember(style, grid) { scene(style, grid, glyphs) }
+        SceneCanvas(scene, colors, running = vm.isPlaying)
     }
 }
 
