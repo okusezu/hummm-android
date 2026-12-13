@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.okusezu.hummm.data.Entry
@@ -226,7 +227,8 @@ fun DetailScreen(vm: AppViewModel, item: Item, padding: PaddingValues) {
         }
     }
     Column(Modifier.fillMaxSize()) {
-        BackTopBar(vm, item.title, onBack = { vm.back() }) {
+        BackTopBar(vm, "", // the title sits under the artwork instead
+            onBack = { vm.back() }) {
             val list = (tracks as? Load.Ok)?.value
             if (!list.isNullOrEmpty()) IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "More") }
         }
@@ -242,7 +244,11 @@ fun DetailScreen(vm: AppViewModel, item: Item, padding: PaddingValues) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         if (item.kind == Item.Kind.ARTIST) Artwork(thumb, 200.dp, icon = item.kind.icon)
                         Spacer(Modifier.height(12.dp))
-                        Text(item.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "♪ " + item.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
                         val sub = item.subtitle.ifEmpty { item.kind.label }
                         Text("$sub • ${list.size} songs", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         Spacer(Modifier.height(16.dp))
