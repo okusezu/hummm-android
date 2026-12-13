@@ -174,6 +174,10 @@ class ScreenshotTest {
         runCatching { await(5_000) { activity.viewModels().isPlaying } }
         if (activity.viewModels().isPlaying) activity.viewModels().togglePlay()
 
+        // Home with something playing: the records, hint and aisle buttons must clear the now-playing bar.
+        rule.onAllNodesWithText("home").onFirst().performClick()
+        shot("08b_home_playing")
+
         rule.onAllNodesWithText("library").onFirst().performClick()
         shot("09_library")
         activity.viewModels().push(Route.Settings)

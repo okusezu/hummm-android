@@ -102,8 +102,9 @@ fun RecordStack(
     val drag = remember(records, i) { Animatable(0f) }
     BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         // The records behind step up and to the right, so a corner of each next sleeve shows.
-        val stepOff = 36.dp
-        val coverW = maxWidth - 48.dp - stepOff * 2
+        val stepOff = 28.dp
+        // Kept to 60% of the width so the hint and aisle buttons still fit above the now-playing bar.
+        val coverW = maxWidth * 0.6f
         val density = LocalDensity.current
         val coverPx = with(density) { coverW.toPx() }
         val flingPx = with(density) { 1200.dp.toPx() }
@@ -283,7 +284,7 @@ fun CrateHeader(title: String, page: Int, count: Int, onMove: (Int) -> Unit) {
         // The crate's name on its own line, where it is (2/12) underneath.
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = accent,
+                title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = accent,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             )
             Text("${page + 1}/$count", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

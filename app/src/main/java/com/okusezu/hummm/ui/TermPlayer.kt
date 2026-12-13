@@ -50,6 +50,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -103,7 +107,7 @@ fun PlayerSheet(vm: AppViewModel) {
     if (vm.visualiser) return Visualiser(artUrl = vm.current?.thumbnail.orEmpty(), onClose = { vm.visualiser = false })
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            HeaderBar()
+            HeaderBar(onClose = { vm.playerOpen = false })
             HorizontalDivider()
             // The top section is whichever view the tabs pick; the track and controls always sit underneath.
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -133,13 +137,18 @@ private fun NowVisualiser(vm: AppViewModel, modifier: Modifier) {
     } else VisPanel(vm.isPlaying, modifier.clickable { vm.visualiser = true })
 }
 
-/** A plain, still header: just "hummm ♪", centred. */
+/** "hummm ♪" centred, with a ✕ on the right that closes the player. */
 @Composable
-private fun HeaderBar() {
-    Text(
-        "hummm ♪", Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1,
-    )
+private fun HeaderBar(onClose: () -> Unit) {
+    Box(Modifier.fillMaxWidth()) {
+        Text(
+            "hummm ♪", Modifier.align(Alignment.Center).padding(vertical = 8.dp),
+            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1,
+        )
+        IconButton(onClick = onClose, modifier = Modifier.align(Alignment.CenterEnd)) {
+            Icon(Icons.Default.Close, "Close player", tint = MaterialTheme.colorScheme.primary)
+        }
+    }
 }
 
 /** "casting to Living Room TV · ♪ 45%" under the time while a Chromecast plays. */
