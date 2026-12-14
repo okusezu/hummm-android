@@ -105,7 +105,9 @@ class Music(val api: InnerTube) {
 
     fun history(): List<Track> { requireAuth(); return Parse.tracks(api.browse("FEmusic_history")) }
 
-    fun mineCrates(): List<Crate> = Crates.topArtists(history()).mapNotNull { (id, name) ->
+    /** [shuffle]: 10 random artists from the top 30 instead of the top 10. */
+    fun mineCrates(shuffle: Boolean = false): List<Crate> =
+        Crates.topArtists(history(), if (shuffle) 30 else 10).let { if (shuffle) it.shuffled().take(10) else it }.mapNotNull { (id, name) ->
         runCatching { artistAlbums(id) }.getOrDefault(emptyList()).takeIf { it.isNotEmpty() }?.let { Crate(name, it) }
     }
 
@@ -114,8 +116,9 @@ class Music(val api: InnerTube) {
     fun moodRecords(params: String): List<Item> = Parse.entries(api.browse("FEmusic_moods_and_genres_category", params))
         .filterIsInstance<Item>().filter { it.kind == Item.Kind.PLAYLIST }
 
-    fun vibeCrate(date: java.time.LocalDate): Crate {
-        val seed = Crates.vibeSeed(date)
+    /** Today's vibe, or a random one when [shuffle]. */
+    fun vibeCrate(date: java.time.LocalDate, shuffle: Boolean = false): Crate {
+        val seed = if (shuffle) VIBE_KEYWORDS.keys.random() else Crates.vibeSeed(date)
         return Crate("hummm vibe · $seed", Crates.albumsOf(vibe(seed).second))
     }
 
