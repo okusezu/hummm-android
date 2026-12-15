@@ -1,5 +1,9 @@
 name: build
-on: [push, workflow_dispatch]
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      screenshots: { description: "Also render screenshots against live YouTube Music", type: boolean, default: false }
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -23,3 +27,9 @@ jobs:
       - run: ./gradlew testDebugUnitTest assembleRelease
       - uses: actions/upload-artifact@v4
         with: { name: hummm-apk, path: app/build/outputs/apk/release/*.apk }
+      - name: Screenshots
+        if: inputs.screenshots || contains(github.event.head_commit.message, '[screenshots]')
+        run: ./gradlew testDebugUnitTest -Plive --tests '*ScreenshotTest'
+      - uses: actions/upload-artifact@v4
+        if: inputs.screenshots || contains(github.event.head_commit.message, '[screenshots]')
+        with: { name: screenshots, path: app/build/screenshots }
