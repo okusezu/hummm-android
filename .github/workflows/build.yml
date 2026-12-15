@@ -24,7 +24,7 @@ jobs:
           echo "$KEYSTORE_B64" | base64 -d > release.jks
           printf 'storeFile=release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
             "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
-      - run: ./gradlew testDebugUnitTest assembleRelease
+      - run: ./gradlew assembleRelease
       - uses: actions/upload-artifact@v4
         with: { name: hummm-apk, path: app/build/outputs/apk/release/*.apk }
       - name: Screenshots
@@ -33,3 +33,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: inputs.screenshots || contains(github.event.head_commit.message, '[screenshots]')
         with: { name: screenshots, path: app/build/screenshots }
+      - run: ./gradlew testDebugUnitTest
