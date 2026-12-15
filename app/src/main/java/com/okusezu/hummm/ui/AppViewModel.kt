@@ -481,12 +481,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val aisleLoads = LatestLoads<Aisle>(viewModelScope)
 
-    /** Set by [refreshCrates]: from then on crates come in a random order with different picks. */
-    private var reshuffle = false
-
-    fun refreshCrates() { reshuffle = true; loadFeed() }
-
-    private fun List<Crate>.mix() = if (reshuffle) shuffled().map { it.copy(records = it.records.shuffled()) } else this
+    /** Fresh crates on every load: random order, records mixed, different picks. */
+    private fun List<Crate>.mix() = shuffled().map { it.copy(records = it.records.shuffled()) }
 
     fun loadAisle(a: Aisle, force: Boolean = false) {
         if (!force && crates[a] != null) return
@@ -494,11 +490,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         aisleLoads.start(a) {
             crates[a] = when (a) {
                 Aisle.MINE -> if (account == null) Load.Err("Sign in to see your crates", needsSignIn = true)
-                    else load { music.mineCrates(reshuffle).mix() }
+                    else load { music.mineCrates(shuffle = true).mix() }
                 Aisle.RECOMMENDATIONS -> feedSections().let { f -> load { (Crates.fromFeed(f, Item.Kind.ALBUM) + music.moodCrates()).mix() } }
                 Aisle.TODAYS_VIBE -> feedSections().let { f ->
                     load {
-                        val vibe = runCatching { music.vibeCrate(LocalDate.now(), reshuffle) }.getOrNull()
+                        val vibe = runCatching { music.vibeCrate(LocalDate.now(), shuffle = true) }.getOrNull()
                         (Crates.fromFeed(f, Item.Kind.PLAYLIST) + listOfNotNull(vibe?.takeIf { it.records.isNotEmpty() })).mix()
                     }
                 }
@@ -511,7 +507,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         (snapshotFlow { feed }.first { it !is Load.Loading } as? Load.Ok)?.value.orEmpty()
 
     suspend fun moodRecords(params: String): Load<List<Item>> = cached("mood:$params") { music.moodRecords(params) }
-        .let { if (reshuffle && it is Load.Ok) Load.Ok(it.value.shuffled()) else it }
+        .let { if (it is Load.Ok) Load.Ok(it.value.shuffled()) else it }
 
     init {
         loadFeed()

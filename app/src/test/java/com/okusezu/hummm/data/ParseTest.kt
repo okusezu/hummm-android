@@ -35,6 +35,17 @@ class ParseTest {
         assertTrue(Parse.entries(fixture("search_featured")).filterIsInstance<Item>().isNotEmpty())
     }
 
+    @Test fun albumRowWithPlayButtonVideoIsStillAnAlbum() {
+        val row = Json.parseToJsonElement("""{"contents":[{"musicResponsiveListItemRenderer":{
+            "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"OK Computer"}]}}}],
+            "overlay":{"musicItemThumbnailOverlayRenderer":{"content":{"musicPlayButtonRenderer":{
+                "playNavigationEndpoint":{"watchEndpoint":{"videoId":"abc123"}}}}}},
+            "navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_x"}}}}]}""")
+        val item = Parse.entries(row).single() as Item
+        assertEquals(Item.Kind.ALBUM, item.kind)
+        assertEquals("MPREb_x", item.id)
+    }
+
     @Test fun albumFillsContext() {
         val json = fixture("album")
         val tracks = Parse.tracks(json, Parse.albumContext(json, "MPRE1"))

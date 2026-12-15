@@ -83,12 +83,14 @@ object Parse {
         val cols = r["flexColumns"].arr.map { it.path("musicResponsiveListItemFlexColumnRenderer", "text") }
         val title = cols.getOrNull(0).text
         val thumb = bestThumb(r.path("thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"))
+        val browseId = r.path("navigationEndpoint", "browseEndpoint", "browseId").str
+        // A row that links to an album/artist/playlist is that page, even when its play button carries a videoId (signed in).
         val videoId = r.path("playlistItemData", "videoId").str
-            ?: cols.getOrNull(0).runs.firstNotNullOfOrNull { it.path("navigationEndpoint", "watchEndpoint", "videoId").str }
-            ?: r.findFirst("playNavigationEndpoint")?.path("watchEndpoint", "videoId").str
+            ?: (if (browseId != null && kindOf(browseId) != null) null else
+                cols.getOrNull(0).runs.firstNotNullOfOrNull { it.path("navigationEndpoint", "watchEndpoint", "videoId").str }
+                    ?: r.findFirst("playNavigationEndpoint")?.path("watchEndpoint", "videoId").str)
         if (videoId == null) {
-            val browseId = r.path("navigationEndpoint", "browseEndpoint", "browseId").str ?: return null
-            val itemKind = kindOf(browseId) ?: return null
+            val itemKind = browseId?.let(::kindOf) ?: return null
             return Item(itemKind, browseId, title, cols.drop(1).map { it.text }.filter { it.isNotBlank() }.joinToString(" • "), thumb)
         }
         val detailRuns = cols.drop(1).flatMap { it.runs }

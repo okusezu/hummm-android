@@ -1,7 +1,5 @@
 package com.okusezu.hummm.ui
 
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.delay
 import androidx.compose.material.icons.filled.Search
@@ -29,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -196,6 +195,7 @@ fun CrateScreen(vm: AppViewModel, padding: PaddingValues) {
     LaunchedEffect(vm.aisle, vm.crates[vm.aisle] == null) { vm.loadAisle(vm.aisle) }
     Column(Modifier.fillMaxSize().padding(padding)) {
         HummmTopBar(vm) {
+            IconButton(onClick = { vm.loadFeed() }) { Icon(Icons.Default.Refresh, "Refresh crates") }
             IconButton(onClick = { vm.push(Route.Settings) }) { Icon(Icons.Default.Settings, "Settings") }
         }
         Row(
@@ -237,19 +237,16 @@ fun CrateScreen(vm: AppViewModel, padding: PaddingValues) {
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
             Aisle.entries.forEach { a -> AisleButton(a.short, selected = vm.aisle == a) { vm.aisle = a } }
-            AisleButton("↻", selected = false, description = "Refresh crates") { vm.refreshCrates() }
         }
     }
 }
 
 @Composable
-private fun AisleButton(label: String, selected: Boolean, description: String? = null, onClick: () -> Unit) {
+private fun AisleButton(label: String, selected: Boolean, onClick: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     Box(
         Modifier.border(1.dp, accent).background(if (selected) accent else MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClickLabel = description, onClick = onClick)
-            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

@@ -69,6 +69,12 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handle(intent)
     }
 
+    // Coming back to the app (not first launch, which init already loads) brings fresh crates.
+    override fun onRestart() {
+        super.onRestart()
+        vm.loadFeed()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handle(intent)
