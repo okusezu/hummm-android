@@ -12,7 +12,10 @@
 - **Signing:** an update installs only if it's signed with the same key as the installed app. The
   key isn't in git. CI signs only when the repo secrets `KEYSTORE_B64`, `STORE_PASSWORD`,
   `KEY_ALIAS` and `KEY_PASSWORD` are set; until then its APK is unsigned and must not be released.
-  As of 2026-12-15 the secrets aren't set and v0.6.7 is unreleased, waiting on them.
+  As of 2026-12-15 the secrets aren't set: release from the x86 desktop, which has the key in
+  `keystore.properties` and the SDK/JDK in `~/Android` (`JAVA_HOME=~/Android/jdk`).
+- **CastPickerTest's IP dialog step is flaky locally too** (passes some runs, not others, back to
+  v0.6.6). Run `CI=true ./gradlew testDebugUnitTest` to skip it as CI does.
 - **Some machines can't build locally** (no Android SDK, e.g. the user's ARM64 Linux box): use CI there.
 - **CastPickerTest's IP dialog** never idles on GitHub runners, so that part is skipped when `CI=true`.
 - The home screen is a record shop: crates of records in three aisles (mine / recommendations /
